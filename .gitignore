@@ -32,3 +32,4 @@ version.js
 # Playwright MCP test artifacts
 .playwright-mcp/
 
+.playwright-mcp/

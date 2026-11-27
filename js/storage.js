@@ -7,7 +7,8 @@ const STORAGE_KEYS = {
   DECKS: 'flashcards_decks',
   CARDS: 'flashcards_cards',
   REVIEWS: 'flashcards_reviews',
-  SETTINGS: 'flashcards_settings'
+  SETTINGS: 'flashcards_settings',
+  MNEMONICS: 'flashcards_mnemonics'
 };
 
 const DEFAULT_SETTINGS = {
@@ -16,7 +17,13 @@ const DEFAULT_SETTINGS = {
   initialStability: 1.0,      // days; S for first review
   minStability: 0.5,          // days; floor so S never collapses
   newCardsPerSession: 0,       // cap on brand-new cards per session (0 = unlimited)
-  pickerAlpha: 1.0            // exponent on (1 − R) in the session picker; higher = sharper bias to due cards
+  pickerAlpha: 1.0,           // exponent on (1 − R) in the session picker; higher = sharper bias to due cards
+  fastThresholdSec: 3,        // think time at or under this = "knew it cold"
+  slowThresholdSec: 10,       // think time at or over this = "had to think"
+  fastBonus: 1.3,             // successMultiplier × this on a fast correct answer
+  slowPenalty: 0.7,           // successMultiplier × this on a slow correct answer (never below 1)
+  ignoreAccents: true,        // typed answers: accents don't count
+  groupSimilar: true          // show look-alike words side by side
 };
 
 /**
@@ -295,8 +302,45 @@ const CardStorage = {
  * Review Event operations
  */
 const ReviewStorage = {
+  // Parsed-log cache keyed on the raw string, so stats over many cards don't
+  // re-parse the whole log for each card. Writes go through set() below.
+  _raw: undefined,
+  _cache: [],
+
   getAll() {
-    return Storage.get(STORAGE_KEYS.REVIEWS, []);
+    let raw = null;
+    try { raw = localStorage.getItem(STORAGE_KEYS.REVIEWS); } catch (e) { /* fall through */ }
+    if (raw === this._raw) return this._cache;
+    this._raw = raw;
+    try {
+      this._cache = raw ? JSON.parse(raw) : [];
+    } catch (e) {
+      console.error('ReviewStorage parse error:', e);
+      this._cache = [];
+    }
+    return this._cache;
+  },
+
+  _save(reviews) {
+    Storage.set(STORAGE_KEYS.REVIEWS, reviews);
+  },
+
+  getById(id) {
+    return this.getAll().find(r => r.id === id) || null;
+  },
+
+  /** Patch one event (used to change a grade from the session). */
+  update(id, patch) {
+    const reviews = [...this.getAll()];
+    const i = reviews.findIndex(r => r.id === id);
+    if (i === -1) return null;
+    reviews[i] = { ...reviews[i], ...patch };
+    this._save(reviews);
+    return reviews[i];
+  },
+
+  delete(id) {
+    this._save(this.getAll().filter(r => r.id !== id));
   },
 
   getByCard(cardId) {
@@ -310,7 +354,7 @@ const ReviewStorage = {
   },
 
   create(review) {
-    const reviews = this.getAll();
+    const reviews = [...this.getAll()];
     const newReview = {
       id: generateId('rev'),
       cardId: review.cardId,
@@ -318,20 +362,23 @@ const ReviewStorage = {
       startedAt: review.startedAt,
       answeredAt: review.answeredAt || new Date().toISOString(),
       durationMs: review.durationMs,
-      outcome: review.outcome // 'correct' or 'incorrect'
+      outcome: review.outcome, // 'correct' or 'incorrect'
+      direction: review.direction || 'forward'
     };
+    if (review.thinkMs != null) newReview.thinkMs = review.thinkMs;
     reviews.push(newReview);
-    Storage.set(STORAGE_KEYS.REVIEWS, reviews);
+    this._save(reviews);
     return newReview;
   },
 
   /**
    * Get statistics for a specific card
    * @param {string} cardId - Card ID
+   * @param {'forward'|'reverse'} direction - which memory; events without a direction are forward
    * @returns {Object} Card statistics
    */
-  getCardStats(cardId) {
-    const reviews = this.getByCard(cardId);
+  getCardStats(cardId, direction = 'forward') {
+    const reviews = this.getByCard(cardId).filter(r => (r.direction || 'forward') === direction);
     const settings = SettingsStorage.get();
 
     if (reviews.length === 0) {
@@ -342,6 +389,9 @@ const ReviewStorage = {
         lastSeenAt: null,
         lastReviewedAt: null,
         avgDurationMs: 0,
+        avgThinkMs: null,
+        lastThinkMs: null,
+        fastStreak: 0,
         streak: 0,
         stability: settings.initialStability
       };
@@ -363,6 +413,18 @@ const ReviewStorage = {
 
     const stability = Scheduler.calculateStability(reviews, settings);
 
+    const timed = reviews.filter(r => typeof r.thinkMs === 'number');
+    const avgThinkMs = timed.length
+      ? Math.round(timed.reduce((sum, r) => sum + r.thinkMs, 0) / timed.length)
+      : null;
+    const lastThinkMs = typeof sorted[0].thinkMs === 'number' ? sorted[0].thinkMs : null;
+    let fastStreak = 0;
+    for (const review of sorted) {
+      if (review.outcome === 'correct' && typeof review.thinkMs === 'number' &&
+          review.thinkMs <= settings.fastThresholdSec * 1000) fastStreak++;
+      else break;
+    }
+
     return {
       totalReviews: reviews.length,
       correct,
@@ -370,6 +432,9 @@ const ReviewStorage = {
       lastSeenAt,
       lastReviewedAt: lastSeenAt,
       avgDurationMs: Math.round(avgDurationMs),
+      avgThinkMs,
+      lastThinkMs,
+      fastStreak,
       streak,
       stability
     };
@@ -413,7 +478,8 @@ const ReviewStorage = {
  */
 const SettingsStorage = {
   get() {
-    return Storage.get(STORAGE_KEYS.SETTINGS, { ...DEFAULT_SETTINGS });
+    // Merge so settings added after a user first saved still get their defaults.
+    return { ...DEFAULT_SETTINGS, ...Storage.get(STORAGE_KEYS.SETTINGS, {}) };
   },
 
   update(updates) {
@@ -429,12 +495,48 @@ const SettingsStorage = {
   }
 };
 
+/**
+ * Personal mnemonics, local to this browser (never written to the sheet, so
+ * people sharing a sheet don't see each other's). Keyed by the question text
+ * rather than the card id so they survive edits to the answer in the sheet;
+ * when two cards of a deck share a question, the answer is added to the key.
+ */
+const MnemonicStorage = {
+  _all() {
+    return Storage.get(STORAGE_KEYS.MNEMONICS, {});
+  },
+
+  key(card) {
+    const q = TextMatch.canon(card.question);
+    const dup = CardStorage.getByDeck(card.deckId)
+      .some(c => c.id !== card.id && TextMatch.canon(c.question) === q);
+    return dup
+      ? `${card.deckId}|${q}|${TextMatch.canon(card.answer)}`
+      : `${card.deckId}|${q}`;
+  },
+
+  get(card) {
+    if (!card) return '';
+    return this._all()[this.key(card)] || '';
+  },
+
+  /** Save; an empty text removes the mnemonic. */
+  set(card, text) {
+    const all = this._all();
+    const k = this.key(card);
+    const t = String(text || '').trim();
+    if (t) all[k] = t; else delete all[k];
+    Storage.set(STORAGE_KEYS.MNEMONICS, all);
+  }
+};
+
 // Export for use in other modules
 window.Storage = Storage;
 window.DeckStorage = DeckStorage;
 window.CardStorage = CardStorage;
 window.ReviewStorage = ReviewStorage;
 window.SettingsStorage = SettingsStorage;
+window.MnemonicStorage = MnemonicStorage;
 window.generateId = generateId;
 window.generateCardId = generateCardId;
 
