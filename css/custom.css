@@ -76,6 +76,23 @@ h1, h2, h3, h4, h5, h6 {
   width: 100%;
 }
 
+.card-face.front {
+  overflow-y: auto;
+  justify-content: safe center;
+  align-items: safe center;
+}
+
+.card-face.front > * {
+  margin: auto 0;
+  width: 100%;
+}
+
+/* Two look-alike cards side by side: tighter faces. */
+.card-pair .card-face {
+  padding: 1rem 0.75rem;
+  border-radius: 1rem;
+}
+
 .font-syllabic {
   font-family: 'Noto Sans Canadian Aboriginal', sans-serif;
 }

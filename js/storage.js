@@ -306,12 +306,14 @@ const ReviewStorage = {
   // re-parse the whole log for each card. Writes go through set() below.
   _raw: undefined,
   _cache: [],
+  _byCard: null,
 
   getAll() {
     let raw = null;
     try { raw = localStorage.getItem(STORAGE_KEYS.REVIEWS); } catch (e) { /* fall through */ }
     if (raw === this._raw) return this._cache;
     this._raw = raw;
+    this._byCard = null;
     try {
       this._cache = raw ? JSON.parse(raw) : [];
     } catch (e) {
@@ -345,7 +347,15 @@ const ReviewStorage = {
 
   getByCard(cardId) {
     const reviews = this.getAll();
-    return reviews.filter(r => r.cardId === cardId);
+    if (!this._byCard) {
+      const index = new Map();
+      for (const r of reviews) {
+        if (!index.has(r.cardId)) index.set(r.cardId, []);
+        index.get(r.cardId).push(r);
+      }
+      this._byCard = index;
+    }
+    return [...(this._byCard.get(cardId) || [])];
   },
 
   getByDeck(deckId) {

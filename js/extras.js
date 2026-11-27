@@ -93,6 +93,30 @@ const CardExtras = {
     return target;
   },
 
+  /**
+   * What each side of the card shows in a study direction. Syllabics, gloss
+   * and audio describe column B, so they follow it: on the answer side going
+   * forward (A → B), on the question side in reverse (B → A). Notes, example,
+   * images and other columns always stay on the answer side.
+   * @returns {{front: Object, back: Object}} each {text, syllabic, gloss, audio, body, images}
+   */
+  faces(card, direction = 'forward') {
+    const x = CardExtras.layout(card);
+    const empty = { syllabic: [], gloss: [], audio: [], body: [], images: [] };
+    const bSide = { syllabic: x.syllabic, gloss: x.gloss, audio: x.audio };
+    const rest = { body: x.body, images: x.images };
+    if (direction === 'reverse') {
+      return {
+        front: { ...empty, text: card.answer, ...bSide },
+        back: { ...empty, text: card.question, ...rest }
+      };
+    }
+    return {
+      front: { ...empty, text: card.question },
+      back: { ...empty, text: card.answer, ...bSide, ...rest }
+    };
+  },
+
   /** Group a card's extras for display on the answer side. */
   layout(card) {
     const out = { syllabic: [], gloss: [], audio: [], body: [], images: [] };
