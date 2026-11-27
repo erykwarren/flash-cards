@@ -23,12 +23,52 @@ const TextMatch = {
       .trim();
   },
 
-  /** Split an expected answer into its variants (any one is enough). */
+  /**
+   * Split an expected answer into its variants (any one is enough):
+   * newline, `;`, ` ou `, spaced ` / `. Separators inside parentheses don't count.
+   */
   variants(expected) {
-    return String(expected == null ? '' : expected)
-      .split(/\r?\n|;|,|\s+ou\s+|\s+\/\s+/i)
+    return this._splitOutsideParens(String(expected == null ? '' : expected), /\r?\n|;|\s+ou\s+|\s+\/\s+/iy)
       .map(v => v.trim())
       .filter(v => v.replace(/[^\p{L}\p{N}]/gu, '').length > 0);
+  },
+
+  /** Split `s` wherever the sticky regex `sep` matches at paren depth 0. */
+  _splitOutsideParens(s, sep) {
+    const parts = [];
+    let depth = 0, start = 0, i = 0;
+    while (i < s.length) {
+      const ch = s[i];
+      if (ch === '(') depth++;
+      else if (ch === ')') depth = Math.max(0, depth - 1);
+      if (depth === 0) {
+        sep.lastIndex = i;
+        const m = sep.exec(s);
+        if (m && m[0].length > 0) {
+          parts.push(s.slice(start, i));
+          i += m[0].length;
+          start = i;
+          continue;
+        }
+      }
+      i++;
+    }
+    parts.push(s.slice(start));
+    return parts;
+  },
+
+  /**
+   * Everything accepted for a cell: each variant, plus the comma-separated
+   * pieces of a variant (synonym lists like "idée, pensée"), outside parentheses.
+   */
+  candidates(expected) {
+    const out = [];
+    for (const v of this.variants(expected)) {
+      out.push(v);
+      const pieces = this._splitOutsideParens(v, /,/y).map(p => p.trim()).filter(Boolean);
+      if (pieces.length > 1) out.push(...pieces);
+    }
+    return out;
   },
 
   /**
@@ -103,7 +143,7 @@ const TextMatch = {
    */
   check(typed, expected, { accents = true } = {}) {
     const t = this.canon(typed, { accents });
-    const vars = this.variants(expected);
+    const vars = this.candidates(expected);
     if (vars.length === 0) vars.push(String(expected || ''));
     let best = { dist: Infinity, variant: vars[0] };
     for (const v of vars) {

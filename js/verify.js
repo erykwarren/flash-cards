@@ -656,6 +656,10 @@ window.TESTS.push(function () {
   ok('famille', 'famille(s)'); ok('familles', 'famille(s)');
   ok('Fille', 'fille (daughter)');
   ok('boeuf musque', 'bœuf musqué');
+  ok('oui, merci', 'oui, merci');
+  ok('Ullaakkut', 'Ullaakkut (bonjour, matin)');
+  ok('pensée', 'idée, pensée'); ok('idee pensee', 'idée, pensée');
+  ok('Comment ça va, toi ?', 'Comment ça va, toi ?');
   ko('aiviq', 'aivuq'); ko('', 'aivuq'); ko('uiguq', uig);
   VERIFY.assertEqual('accents count when ignoreAccents is off', TextMatch.check('beluga', 'béluga', { accents: false }).correct, false);
   VERIFY.assertEqual('closest variant for a near miss', TextMatch.check('uiguk', uig).closest, 'uigui');

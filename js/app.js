@@ -427,6 +427,9 @@ document.addEventListener('alpine:init', () => {
 
     isActive: false,
 
+    // Pending 600 ms flip timeout (cleared when a session starts or ends)
+    _flipTimer: null,
+
     // ---- derived state -------------------------------------------------
 
     get reviewedCount() { return this.answers.length; },
@@ -602,6 +605,8 @@ document.addEventListener('alpine:init', () => {
         return false;
       }
 
+      clearTimeout(this._flipTimer);
+      this._flipTimer = null;
       this.currentDeckId = deckId;
       this.categories = categories;
       this.direction = opts.direction === 'reverse' ? 'reverse' : 'forward';
@@ -642,6 +647,8 @@ document.addEventListener('alpine:init', () => {
       const app = Alpine.store('app');
       const summary = this.reviewedCount > 0 ? this._buildSummary() : null;
 
+      clearTimeout(this._flipTimer);
+      this._flipTimer = null;
       this.isActive = false;
       this.item = null;
       this.nextItem = null;
@@ -705,6 +712,19 @@ document.addEventListener('alpine:init', () => {
       return this.direction === 'reverse' ? card.question : card.answer;
     },
 
+    /**
+     * Enter in a typed-answer field: jump to the next empty field of a pair,
+     * or check the answers when every field is filled (or this is the last one).
+     */
+    typedEnter(input) {
+      const fields = [...document.querySelectorAll('input[data-typed]')];
+      const i = fields.indexOf(input);
+      const nextEmpty = fields.slice(i + 1).concat(fields.slice(0, Math.max(0, i)))
+        .find(f => !f.value.trim());
+      if (nextEmpty) nextEmpty.focus();
+      else this.submitTyped();
+    },
+
     /** Type mode: check every typed answer, grade automatically, show the answer side. */
     submitTyped() {
       if (this.inputMode !== 'type' || this.state !== 'question' || this.isReviewingPast || !this.item) return;
@@ -729,6 +749,9 @@ document.addEventListener('alpine:init', () => {
       const card = item.cards.find(c => c.id === cardId);
       if (!card) return;
 
+      // During the flip to the next item, the graded item is still on screen:
+      // ignore stray keypresses instead of changing the grade just given.
+      if (this.state === 'flipping' && !this.isReviewingPast) return;
       if (this.isReviewingPast || item.grades[cardId] !== undefined) {
         this.regrade(item, cardId, correct);
         return;
@@ -840,8 +863,10 @@ document.addEventListener('alpine:init', () => {
       this.nextItem = this._buildItem(nextCard, justIds);
       this.state = 'flipping';
 
-      setTimeout(() => {
-        if (!this.isActive) return;
+      clearTimeout(this._flipTimer);
+      this._flipTimer = setTimeout(() => {
+        this._flipTimer = null;
+        if (!this.isActive || !this.nextItem) return;
         this.item = this.nextItem;
         this.nextItem = null;
         this.item.shownAt = Date.now();

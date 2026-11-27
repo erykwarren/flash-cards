@@ -362,12 +362,12 @@
 
                             <!-- Typed answer input (question side, type mode) -->
                             <template x-if="side === 'front' && $store.session.inputMode === 'type' && !$store.session.isReviewingPast && $store.session.state === 'question'">
-                              <form class="mt-4" @submit.prevent="$store.session.submitTyped()" @click.stop>
-                                <input type="text"
+                              <form class="mt-4" @submit.prevent="$store.session.typedEnter($el.querySelector('input'))" @click.stop>
+                                <input type="text" data-typed
                                   x-model="$store.session.item.typed[card.id]"
                                   @input="$store.session.noteKey()"
                                   x-init="if ($store.session.item.cards[0].id === card.id) $nextTick(() => $el.focus())"
-                                  autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"
+                                  autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" :enterkeyhint="$store.session.item.cards.length > 1 ? 'next' : 'done'"
                                   placeholder="Ta réponse…"
                                   class="w-full px-3 py-2 bg-bg border border-border rounded-lg focus:border-accent focus:outline-none text-center">
                               </form>
