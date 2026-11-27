@@ -34,6 +34,26 @@ document.addEventListener('alpine:init', () => {
   }));
 
 
+  // Personal mnemonic on a card's answer side (stored locally, see MnemonicStorage).
+  Alpine.data('mnemonic', (card) => ({
+    card,
+    text: MnemonicStorage.get(card),
+    editing: false,
+    draft: '',
+    edit() {
+      this.draft = this.text;
+      this.editing = true;
+    },
+    save() {
+      MnemonicStorage.set(this.card, this.draft);
+      this.text = MnemonicStorage.get(this.card);
+      this.editing = false;
+    },
+    cancel() {
+      this.editing = false;
+    }
+  }));
+
   /**
    * Main application store
    * Manages global state, navigation, and data
@@ -98,6 +118,7 @@ document.addEventListener('alpine:init', () => {
      */
     loadDecks() {
       this.decks = DeckStorage.getAll();
+      this.refreshDue();
       // Auto-select first deck if exists and none selected
       if (this.decks.length > 0 && !this.currentDeck) {
         this.selectDeck(this.decks[0].id);
@@ -119,6 +140,7 @@ document.addEventListener('alpine:init', () => {
      * Navigate to a view
      */
     navigate(view) {
+      if (view === 'home' && this.currentView !== 'home') this.refreshDue();
       this.currentView = view;
       this.clearMessages();
     },
@@ -208,7 +230,25 @@ document.addEventListener('alpine:init', () => {
 
     // Category picker shown before a study session.
     // selected: array of tab gids; all: "Toutes les catégories" ticked.
-    picker: { open: false, deckId: null, categories: [], selected: [], all: true },
+    // direction / inputMode: study mode chosen for the session.
+    picker: { open: false, deckId: null, categories: [], selected: [], all: true, direction: 'forward', inputMode: 'flip' },
+
+    // End-of-session summary shown in the 'summary' view (see session._buildSummary).
+    summary: null,
+
+    // "À revoir" counts per deck: { [deckId]: { forward: {due, fresh}, reverse: {due, fresh} } }
+    deckDue: {},
+
+    refreshDue() {
+      const out = {};
+      for (const d of this.decks) {
+        out[d.id] = {
+          forward: Scheduler.dueCounts(d.id, 'forward'),
+          reverse: Scheduler.dueCounts(d.id, 'reverse')
+        };
+      }
+      this.deckDue = out;
+    },
 
     /**
      * Categories (tabs) of a deck that currently hold at least one card,
@@ -228,16 +268,12 @@ document.addEventListener('alpine:init', () => {
     },
 
     /**
-     * Entry point for "Start Study Session". Opens the category picker,
-     * pre-filled with last time's choice, or starts directly when the deck
-     * has a single category.
+     * Entry point for "Start Study Session". Opens the session picker
+     * (direction, input mode, and categories when the deck has several),
+     * pre-filled with last time's choices.
      */
     startStudy(deckId) {
       const categories = this.getDeckCategories(deckId);
-      if (categories.length <= 1) {
-        Alpine.store('session').start(deckId, null);
-        return;
-      }
       const deck = DeckStorage.getById(deckId);
       const known = new Set(categories.map(c => c.gid));
       const last = Array.isArray(deck.lastCategories)
@@ -249,7 +285,9 @@ document.addEventListener('alpine:init', () => {
         deckId,
         categories,
         selected: all ? [] : last,
-        all
+        all: all || categories.length <= 1,
+        direction: deck.lastDirection === 'reverse' ? 'reverse' : 'forward',
+        inputMode: deck.lastInputMode === 'type' ? 'type' : 'flip'
       };
     },
 
@@ -285,12 +323,23 @@ document.addEventListener('alpine:init', () => {
 
     confirmPicker() {
       if (!this.pickerCanStart()) return;
-      const { deckId, all, selected } = this.picker;
+      const { deckId, all, selected, direction, inputMode } = this.picker;
       const categories = all ? null : [...selected];
-      DeckStorage.update(deckId, { lastCategories: categories });
+      DeckStorage.update(deckId, { lastCategories: categories, lastDirection: direction, lastInputMode: inputMode });
       this.picker.open = false;
       this.loadDecks();
-      Alpine.store('session').start(deckId, categories);
+      Alpine.store('session').start(deckId, { categories, direction, inputMode });
+    },
+
+    /** From the summary: a new session limited to the cards missed in the last one. */
+    reviewMissed() {
+      const s = this.summary;
+      if (!s || s.missed.length === 0) return;
+      Alpine.store('session').start(s.deckId, {
+        direction: s.direction,
+        inputMode: s.inputMode,
+        cardIds: s.missed.map(c => c.id)
+      });
     },
 
     /**
@@ -324,62 +373,133 @@ document.addEventListener('alpine:init', () => {
    * Session store
    * Manages flashcard review session state
    *
+   * A session shows one *item* at a time: one card, or two look-alike cards
+   * side by side. Each card of an item is graded on its own.
+   *
    * State machine:
-   *   SHOWING_QUESTION -> (tap) -> SHOWING_ANSWER
-   *   SHOWING_ANSWER -> (button click) -> FLIPPING_BACK
-   *   FLIPPING_BACK -> (animation done) -> SHOWING_QUESTION (with new card)
+   *   question -> (tap / typed answer submitted) -> answer
+   *   answer -> (every card graded; in type mode, "Suivant") -> flipping
+   *   flipping -> (600 ms, matches the CSS flip) -> question (next item)
+   *
+   * `history` keeps finished items so the user can step back (← / →) and
+   * change a grade; changing it rewrites that review event in place.
    */
   Alpine.store('session', {
     // State: 'question' | 'answer' | 'flipping'
     state: 'question',
 
-    // Deck currently being studied
     currentDeckId: null,
-
     // Categories (tab gids) being studied; null = all
     categories: null,
+    // 'forward' (column A → B) or 'reverse' (B → A); each has its own memory
+    direction: 'forward',
+    // 'flip' (tap to reveal, grade yourself) or 'type' (type the answer)
+    inputMode: 'flip',
+    // "Revoir les ratés": the only cards of this session; null = normal session
+    cardIds: null,
+    // Review-missed sessions: cards already answered correctly
+    succeeded: new Set(),
 
-    _sessionCards() {
-      return CardStorage.getByDeckAndCategories(this.currentDeckId, this.categories);
-    },
+    // The item on screen: { cards, grades, reviewIds, typed, results, shownAt, flippedAt, firstKeyAt }
+    item: null,
+    // Item prepared during the flip animation
+    nextItem: null,
+    // Finished items, oldest first, and which one is being looked at (null = current)
+    history: [],
+    viewIndex: null,
 
-    // Current card being reviewed
-    currentCard: null,
+    // Every answer of the session: { cardId, reviewId, correct }
+    answers: [],
 
-    // Next card (preloaded during flip animation)
-    nextCardData: null,
-
-    // Session start time
     sessionStartedAt: null,
 
-    // Current card start time
-    cardStartedAt: null,
-
-    // Cards reviewed in this session
-    reviewedCount: 0,
-
-    // Correct answers in this session
-    correctCount: 0,
-
     // Session-local retry queue: cards answered incorrectly, waiting to reappear.
-    // Each entry: { cardId: string, counter: number } — counter decrements after each
-    // subsequent answer; card resurfaces when counter <= 0.
+    // Each entry: { cardId, counter } — counter decrements after each answer;
+    // the card resurfaces when counter <= 0.
     retryQueue: [],
 
-    // Set of card IDs seen at least once this session (for new-card gating)
+    // Card IDs seen at least once this session (for new-card gating)
     seenCardIds: new Set(),
-
-    // Count of never-reviewed cards surfaced this session (for newCardsPerSession cap)
+    // Never-reviewed cards surfaced this session (for newCardsPerSession cap)
     newCardsSurfaced: 0,
+    // Look-alike map for the deck, computed at start (cardId → ids)
+    neighbors: new Map(),
 
-    // Is session active
     isActive: false,
 
-    _isNew(cardId) {
-      return ReviewStorage.getCardStats(cardId).totalReviews === 0;
+    // Pending 600 ms flip timeout (cleared when a session starts or ends)
+    _flipTimer: null,
+
+    // ---- derived state -------------------------------------------------
+
+    get reviewedCount() { return this.answers.length; },
+    get correctCount() { return this.answers.filter(a => a.correct).length; },
+    get incorrectCount() { return this.reviewedCount - this.correctCount; },
+    get rate() {
+      return this.reviewedCount ? Math.round((this.correctCount / this.reviewedCount) * 100) : 0;
     },
 
-    _pickNext(justAnsweredId) {
+    /** Kept for templates and older code: first card of the current item. */
+    get currentCard() { return this.item ? this.item.cards[0] : null; },
+
+    get isReviewingPast() { return this.viewIndex !== null; },
+
+    /** The item being displayed: a past one when stepping back, else the current one. */
+    get displayed() {
+      return this.viewIndex !== null ? this.history[this.viewIndex] : this.item;
+    },
+
+    /** Whether the displayed item shows its answer side. */
+    get showAnswer() {
+      return this.isReviewingPast || this.state === 'answer';
+    },
+
+    get isPair() {
+      const d = this.displayed;
+      return !!(d && d.cards.length > 1);
+    },
+
+    getSummary() {
+      if (this.reviewedCount === 0) return '0 reviewed';
+      return `${this.reviewedCount} reviewed · ${this.rate}% correct`;
+    },
+
+    // ---- picking ---------------------------------------------------------
+
+    _sessionCards() {
+      let cards = CardStorage.getByDeckAndCategories(this.currentDeckId, this.cardIds ? null : this.categories);
+      if (this.cardIds) {
+        const only = new Set(this.cardIds);
+        cards = cards.filter(c => only.has(c.id));
+      }
+      return cards;
+    },
+
+    _isNew(cardId) {
+      return ReviewStorage.getCardStats(cardId, this.direction).totalReviews === 0;
+    },
+
+    _capReached() {
+      const cap = SettingsStorage.get().newCardsPerSession;
+      return cap > 0 && this.newCardsSurfaced >= cap;
+    },
+
+    _pickNext(justAnsweredIds = []) {
+      const just = new Set(justAnsweredIds);
+
+      if (this.cardIds) {
+        // Review-missed: pick among cards not yet answered correctly; the
+        // just-answered card comes back only when it is the last one left.
+        const remaining = this._sessionCards().filter(c => !this.succeeded.has(c.id));
+        if (remaining.length === 0) return null;
+        let candidates = remaining.filter(c => !just.has(c.id));
+        if (candidates.length === 0) candidates = remaining;
+        return Scheduler.pickNextCard(this.currentDeckId, {
+          cardIds: candidates.map(c => c.id),
+          direction: this.direction
+        }) || candidates[0];
+      }
+
       const dueRetries = this.retryQueue
         .filter(r => r.counter <= 0)
         .sort((a, b) => a.counter - b.counter);
@@ -390,171 +510,422 @@ document.addEventListener('alpine:init', () => {
         if (card && !card.isArchived) return card;
       }
 
-      const settings = SettingsStorage.get();
-      const cap = settings.newCardsPerSession;
-      let excludeNew = cap > 0 && this.newCardsSurfaced >= cap;
+      let excludeNew = this._capReached();
 
       // Relax the new-card cap when every non-new eligible card has already
       // been seen this session — otherwise the picker just cycles the same
       // small set instead of introducing fresh cards.
       if (excludeNew) {
         const allCards = this._sessionCards();
-        const reviewedCardIds = new Set(ReviewStorage.getAll().map(r => r.cardId));
         const hasUnseenReviewed = allCards.some(c =>
-          c.id !== justAnsweredId &&
+          !just.has(c.id) &&
           !this.seenCardIds.has(c.id) &&
-          reviewedCardIds.has(c.id)
+          !this._isNew(c.id)
         );
         if (!hasUnseenReviewed) excludeNew = false;
       }
 
-      const picked = Scheduler.pickNextCard(this.currentDeckId, {
-        excludeCardId: justAnsweredId,
+      const opts = {
+        excludeCardIds: [...just],
         excludeNew,
-        categories: this.categories
-      });
-
+        categories: this.categories,
+        direction: this.direction
+      };
+      const picked = Scheduler.pickNextCard(this.currentDeckId, opts);
       if (!picked && excludeNew) {
-        return Scheduler.pickNextCard(this.currentDeckId, {
-          excludeCardId: justAnsweredId,
-          excludeNew: false,
-          categories: this.categories
-        });
+        return Scheduler.pickNextCard(this.currentDeckId, { ...opts, excludeNew: false });
       }
       return picked;
     },
 
+    /** Build the item for a picked card, adding a look-alike partner when one is eligible. */
+    _buildItem(card, justAnsweredIds = []) {
+      const cards = [card];
+      const settings = SettingsStorage.get();
+      if (!this.cardIds && settings.groupSimilar && this.neighbors.has(card.id)) {
+        const just = new Set(justAnsweredIds);
+        const pending = new Set(this.retryQueue.map(r => r.cardId));
+        const cardCounts = !this.seenCardIds.has(card.id) && this._isNew(card.id) ? 1 : 0;
+        const partnerId = Pairs.pickPartner(
+          card.id,
+          this.neighbors,
+          id => {
+            if (id === card.id || just.has(id) || pending.has(id)) return false;
+            const c = CardStorage.getById(id);
+            if (!c || c.isArchived) return false;
+            // A brand-new partner counts toward the cap like any new card.
+            if (!this.seenCardIds.has(id) && this._isNew(id) && this._wouldExceedCap(cardCounts + 1)) return false;
+            return true;
+          },
+          id => Scheduler.retrievabilityOf(id, this.direction)
+        );
+        if (partnerId) cards.push(CardStorage.getById(partnerId));
+      }
+      for (const c of cards) {
+        if (!this.seenCardIds.has(c.id) && this._isNew(c.id)) this.newCardsSurfaced++;
+        this.seenCardIds.add(c.id);
+      }
+      return {
+        cards,
+        grades: {},
+        reviewIds: {},
+        typed: {},
+        results: {},
+        shownAt: null,
+        flippedAt: null,
+        firstKeyAt: null
+      };
+    },
+
+    _wouldExceedCap(extra) {
+      const cap = SettingsStorage.get().newCardsPerSession;
+      return cap > 0 && this.newCardsSurfaced + extra > cap;
+    },
+
+    // ---- lifecycle -------------------------------------------------------
+
     /**
-     * Start a new session
+     * Start a new session.
+     * @param {string} deckId
+     * @param {Object|Array|null} opts - { categories, direction, inputMode, cardIds };
+     *   an array (or null) is accepted as `categories` for older callers.
      */
-    start(deckId, categories = null) {
-      const cards = CardStorage.getByDeckAndCategories(deckId, categories);
+    start(deckId, opts = {}) {
+      if (opts === null || Array.isArray(opts)) opts = { categories: opts };
+      const categories = opts.categories || null;
+      const cardIds = opts.cardIds && opts.cardIds.length ? [...opts.cardIds] : null;
+
+      let cards = CardStorage.getByDeckAndCategories(deckId, cardIds ? null : categories);
+      if (cardIds) {
+        const only = new Set(cardIds);
+        cards = cards.filter(c => only.has(c.id));
+      }
       if (cards.length === 0) {
         Alpine.store('app').showError('No cards in this deck. Add a deck from Settings and refresh.');
         return false;
       }
 
+      clearTimeout(this._flipTimer);
+      this._flipTimer = null;
       this.currentDeckId = deckId;
       this.categories = categories;
+      this.direction = opts.direction === 'reverse' ? 'reverse' : 'forward';
+      this.inputMode = opts.inputMode === 'type' ? 'type' : 'flip';
+      this.cardIds = cardIds;
+      this.succeeded = new Set();
       this.sessionStartedAt = Date.now();
-      this.reviewedCount = 0;
-      this.correctCount = 0;
+      this.answers = [];
+      this.history = [];
+      this.viewIndex = null;
       this.retryQueue = [];
       this.seenCardIds = new Set();
       this.newCardsSurfaced = 0;
+      this.neighbors = Pairs.neighbors(CardStorage.getByDeck(deckId));
       this.isActive = true;
       this.state = 'question';
-      this.nextCardData = null;
+      this.nextItem = null;
 
-      const first = this._pickNext(null);
+      const first = this._pickNext([]);
       if (!first) {
         Alpine.store('app').showError('No cards to review right now.');
         this.isActive = false;
         return false;
       }
 
-      this.currentCard = first;
-      this.seenCardIds.add(first.id);
-      if (this._isNew(first.id)) this.newCardsSurfaced++;
-      this.cardStartedAt = Date.now();
+      this.item = this._buildItem(first, []);
+      this.item.shownAt = Date.now();
 
       Alpine.store('app').navigate('session');
       return true;
     },
 
     /**
-     * Flip the card between question and answer
+     * End the session and show the summary (or go home when nothing was answered).
+     */
+    end() {
+      if (!this.isActive) return;
+      const app = Alpine.store('app');
+      const summary = this.reviewedCount > 0 ? this._buildSummary() : null;
+
+      clearTimeout(this._flipTimer);
+      this._flipTimer = null;
+      this.isActive = false;
+      this.item = null;
+      this.nextItem = null;
+      this.history = [];
+      this.viewIndex = null;
+      this.retryQueue = [];
+      this.seenCardIds = new Set();
+      this.newCardsSurfaced = 0;
+      this.answers = [];
+
+      app.loadDecks();
+      if (summary) {
+        app.summary = summary;
+        app.navigate('summary');
+      } else {
+        app.navigate('home');
+      }
+    },
+
+    _buildSummary() {
+      const missedIds = [];
+      for (const a of this.answers) {
+        if (!a.correct && !missedIds.includes(a.cardId)) missedIds.push(a.cardId);
+      }
+      return {
+        deckId: this.currentDeckId,
+        categories: this.categories,
+        direction: this.direction,
+        inputMode: this.inputMode,
+        count: this.reviewedCount,
+        correct: this.correctCount,
+        incorrect: this.incorrectCount,
+        rate: this.rate,
+        durationMs: Date.now() - this.sessionStartedAt,
+        missed: missedIds.map(id => CardStorage.getById(id)).filter(Boolean)
+      };
+    },
+
+    // ---- answering -------------------------------------------------------
+
+    /**
+     * Flip the card between question and answer (tap mode only).
      */
     flip() {
+      if (this.isReviewingPast || this.inputMode === 'type' || !this.item) return;
       if (this.state === 'question') {
+        if (this.item.flippedAt === null) this.item.flippedAt = Date.now();
         this.state = 'answer';
-      } else if (this.state === 'answer') {
+      } else if (this.state === 'answer' && Object.keys(this.item.grades).length === 0) {
         this.state = 'question';
       }
     },
 
+    /** First keystroke in a typed answer (think time stops there). */
+    noteKey() {
+      if (this.item && this.item.firstKeyAt === null) this.item.firstKeyAt = Date.now();
+    },
+
+    /** Expected text for a card in the session's direction. */
+    expectedFor(card) {
+      return this.direction === 'reverse' ? card.question : card.answer;
+    },
+
     /**
-     * Answer the card
-     * @param {boolean} correct - Was the answer correct
+     * Enter in a typed-answer field: jump to the next empty field of a pair,
+     * or check the answers when every field is filled (or this is the last one).
+     */
+    typedEnter(input) {
+      const fields = [...document.querySelectorAll('input[data-typed]')];
+      const i = fields.indexOf(input);
+      const nextEmpty = fields.slice(i + 1).concat(fields.slice(0, Math.max(0, i)))
+        .find(f => !f.value.trim());
+      if (nextEmpty) nextEmpty.focus();
+      else this.submitTyped();
+    },
+
+    /** Type mode: check every typed answer, grade automatically, show the answer side. */
+    submitTyped() {
+      if (this.inputMode !== 'type' || this.state !== 'question' || this.isReviewingPast || !this.item) return;
+      const accents = SettingsStorage.get().ignoreAccents !== false;
+      this.item.flippedAt = Date.now();
+      for (const card of this.item.cards) {
+        const typed = this.item.typed[card.id] || '';
+        const result = TextMatch.check(typed, this.expectedFor(card), { accents });
+        this.item.results[card.id] = result;
+        this._record(this.item, card, result.correct);
+      }
+      this.state = 'answer';
+    },
+
+    /**
+     * Grade one card of the displayed item. On the current item this records
+     * the answer; on an item already graded (or a past one) it changes the grade.
+     */
+    grade(cardId, correct) {
+      const item = this.displayed;
+      if (!item) return;
+      const card = item.cards.find(c => c.id === cardId);
+      if (!card) return;
+
+      // During the flip to the next item, the graded item is still on screen:
+      // ignore stray keypresses instead of changing the grade just given.
+      if (this.state === 'flipping' && !this.isReviewingPast) return;
+      if (this.isReviewingPast || item.grades[cardId] !== undefined) {
+        this.regrade(item, cardId, correct);
+        return;
+      }
+      if (this.state !== 'answer') return;
+      this._record(item, card, correct);
+
+      const allGraded = item.cards.every(c => item.grades[c.id] !== undefined);
+      if (allGraded && this.inputMode === 'flip') this._advance();
+    },
+
+    /**
+     * Keyboard / big-button grading: grades the first ungraded card of the
+     * displayed item (or the only card, to change its grade).
      */
     answer(correct) {
-      if (this.state !== 'answer' || !this.currentCard) return;
+      const item = this.displayed;
+      if (!item) return;
+      if (this.inputMode === 'type' && !this.isReviewingPast) return;
+      const target = item.cards.find(c => item.grades[c.id] === undefined) ||
+        (item.cards.length === 1 ? item.cards[0] : null);
+      if (target) this.grade(target.id, correct);
+    },
 
-      const answeredAt = Date.now();
-      const durationMs = answeredAt - this.cardStartedAt;
-      const answeredCardId = this.currentCard.id;
+    _record(item, card, correct) {
+      const now = Date.now();
+      const stop = this.inputMode === 'type'
+        ? (item.firstKeyAt || item.flippedAt || now)
+        : (item.flippedAt || now);
+      const thinkMs = item.shownAt ? Math.max(0, stop - item.shownAt) : null;
 
-      ReviewStorage.create({
-        cardId: answeredCardId,
-        deckId: this.currentCard.deckId,
-        startedAt: new Date(this.cardStartedAt).toISOString(),
-        answeredAt: new Date(answeredAt).toISOString(),
-        durationMs,
+      const review = ReviewStorage.create({
+        cardId: card.id,
+        deckId: card.deckId,
+        startedAt: new Date(item.shownAt || now).toISOString(),
+        answeredAt: new Date(now).toISOString(),
+        durationMs: now - (item.shownAt || now),
+        thinkMs,
+        direction: this.direction,
         outcome: correct ? 'correct' : 'incorrect'
       });
 
-      this.reviewedCount++;
-      if (correct) this.correctCount++;
+      item.grades[card.id] = correct;
+      item.reviewIds[card.id] = review.id;
+      this.answers.push({ cardId: card.id, reviewId: review.id, correct });
 
-      // Decrement every retry counter (tick one step of session time).
-      this.retryQueue = this.retryQueue.map(r => ({ ...r, counter: r.counter - 1 }));
-      // Drop any lingering retry entry for the card we just answered.
-      this.retryQueue = this.retryQueue.filter(r => r.cardId !== answeredCardId);
-
-      // On incorrect, schedule a retry with counter drawn uniformly from [5, 15],
-      // clamped so we don't exceed (deck size − 1).
-      if (!correct) {
-        const deckSize = this._sessionCards().length;
-        const maxK = Math.max(1, deckSize - 1);
-        const k = Math.min(maxK, 5 + Math.floor(Math.random() * 11)); // 5..15 inclusive
-        this.retryQueue.push({ cardId: answeredCardId, counter: k });
-      }
-
-      const next = this._pickNext(answeredCardId);
-      if (!next) {
-        this.end();
+      if (this.cardIds) {
+        if (correct) this.succeeded.add(card.id);
         return;
       }
 
-      this.nextCardData = next;
+      // Tick one step of session time on every retry counter, drop any
+      // lingering entry for this card, and schedule a retry when missed.
+      this.retryQueue = this.retryQueue
+        .map(r => ({ ...r, counter: r.counter - 1 }))
+        .filter(r => r.cardId !== card.id);
+      if (!correct) this._scheduleRetry(card.id);
+    },
+
+    // On incorrect, the card comes back after 5–15 answers, clamped to the
+    // number of other cards in the session.
+    _scheduleRetry(cardId) {
+      const maxK = Math.max(1, this._sessionCards().length - 1);
+      const k = Math.min(maxK, 5 + Math.floor(Math.random() * 11));
+      this.retryQueue = this.retryQueue.filter(r => r.cardId !== cardId);
+      this.retryQueue.push({ cardId, counter: k });
+    },
+
+    /** Change the grade of an already-answered card; the review event is rewritten in place. */
+    regrade(item, cardId, correct) {
+      if (item.grades[cardId] === undefined || item.grades[cardId] === correct) return;
+      const reviewId = item.reviewIds[cardId];
+      ReviewStorage.update(reviewId, { outcome: correct ? 'correct' : 'incorrect' });
+      item.grades[cardId] = correct;
+      const entry = this.answers.find(a => a.reviewId === reviewId);
+      if (entry) entry.correct = correct;
+
+      if (this.cardIds) {
+        if (correct) this.succeeded.add(cardId);
+        else this.succeeded.delete(cardId);
+        return;
+      }
+      if (correct) {
+        this.retryQueue = this.retryQueue.filter(r => r.cardId !== cardId);
+      } else {
+        this._scheduleRetry(cardId);
+      }
+    },
+
+    /** Type mode: move on once the answer side has been seen. */
+    next() {
+      if (this.isReviewingPast) { this.viewIndex = null; return; }
+      if (this.state !== 'answer' || !this.item) return;
+      const allGraded = this.item.cards.every(c => this.item.grades[c.id] !== undefined);
+      if (allGraded) this._advance();
+    },
+
+    _advance() {
+      const done = this.item;
+      this.history.push(done);
+      if (this.history.length > 50) this.history.shift();
+      const justIds = done.cards.map(c => c.id);
+
+      const nextCard = this._pickNext(justIds);
+      if (!nextCard) {
+        this.end();
+        return;
+      }
+      this.nextItem = this._buildItem(nextCard, justIds);
       this.state = 'flipping';
 
-      setTimeout(() => {
-        this.currentCard = this.nextCardData;
-        this.nextCardData = null;
-        this.seenCardIds.add(this.currentCard.id);
-        if (this._isNew(this.currentCard.id)) this.newCardsSurfaced++;
-        this.cardStartedAt = Date.now();
+      clearTimeout(this._flipTimer);
+      this._flipTimer = setTimeout(() => {
+        this._flipTimer = null;
+        if (!this.isActive || !this.nextItem) return;
+        this.item = this.nextItem;
+        this.nextItem = null;
+        this.item.shownAt = Date.now();
         this.state = 'question';
       }, 600);
     },
 
-    /**
-     * End the session
-     */
-    end() {
-      this.isActive = false;
-      this.currentCard = null;
-      this.currentDeckId = null;
-      this.categories = null;
-      this.retryQueue = [];
-      this.seenCardIds = new Set();
-      this.newCardsSurfaced = 0;
-      Alpine.store('app').navigate('home');
+    // ---- stepping back ---------------------------------------------------
 
-      if (this.reviewedCount > 0) {
-        const rate = Math.round((this.correctCount / this.reviewedCount) * 100);
-        Alpine.store('app').showSuccess(
-          `Session ended. ${this.reviewedCount} cards reviewed, ${rate}% correct.`
-        );
+    canGoBack() {
+      if (this.state === 'flipping') return false;
+      return this.viewIndex === null ? this.history.length > 0 : this.viewIndex > 0;
+    },
+
+    back() {
+      if (!this.canGoBack()) return;
+      this.viewIndex = this.viewIndex === null ? this.history.length - 1 : this.viewIndex - 1;
+    },
+
+    forward() {
+      if (this.viewIndex === null) return;
+      this.viewIndex = this.viewIndex + 1 >= this.history.length ? null : this.viewIndex + 1;
+    },
+
+    /** Single keyboard entry point for the session view. */
+    onKey(e) {
+      const tag = (e.target && e.target.tagName) || '';
+      const typing = tag === 'INPUT' || tag === 'TEXTAREA';
+      if (typing) {
+        if (e.key === 'Escape') e.target.blur();
+        return; // inputs handle their own Enter
       }
-    },
-
-    getSummary() {
-      if (this.reviewedCount === 0) return '0 reviewed';
-      const rate = Math.round((this.correctCount / this.reviewedCount) * 100);
-      return `${this.reviewedCount} reviewed · ${rate}% correct`;
-    },
+      if (Alpine.store('app').picker.open) return;
+      switch (e.key) {
+        case ' ':
+          e.preventDefault();
+          if (this.inputMode === 'flip') this.flip();
+          break;
+        case 'Enter':
+          e.preventDefault();
+          if (this.isReviewingPast) this.forward();
+          else if (this.inputMode === 'type') this.next();
+          else this.answer(true);
+          break;
+        case 'x':
+        case 'X':
+          this.answer(false);
+          break;
+        case 'ArrowLeft':
+          this.back();
+          break;
+        case 'ArrowRight':
+          this.forward();
+          break;
+        case 'Escape':
+          this.end();
+          break;
+      }
+    }
   });
 
   /**
@@ -574,6 +945,26 @@ document.addEventListener('alpine:init', () => {
     // Card stats cache
     cardStats: [],
 
+    // Search box over the card list (matches both sides, extras and mnemonics)
+    query: '',
+
+    get filteredCards() {
+      const q = TextMatch.searchKey(this.query);
+      if (!q) return this.cardStats;
+      return this.cardStats.filter(c => c.searchText.includes(q));
+    },
+
+    /** "80 %" or "–" for a stats object. */
+    pct(stats) {
+      return stats.totalReviews > 0 ? Math.round((stats.correct / stats.totalReviews) * 100) + ' %' : '–';
+    },
+
+    pctClass(stats) {
+      if (stats.totalReviews === 0) return 'text-text-muted';
+      const r = stats.correct / stats.totalReviews;
+      return r >= 0.7 ? 'text-success' : r < 0.5 ? 'text-error' : '';
+    },
+
     /**
      * Load deck statistics
      */
@@ -589,7 +980,14 @@ document.addEventListener('alpine:init', () => {
       const cards = CardStorage.getByDeck(deckId);
       this.cardStats = cards.map(card => ({
         ...card,
-        stats: ReviewStorage.getCardStats(card.id)
+        stats: ReviewStorage.getCardStats(card.id, 'forward'),
+        rstats: ReviewStorage.getCardStats(card.id, 'reverse'),
+        searchText: TextMatch.searchKey([
+          card.question,
+          card.answer,
+          ...CardExtras.forCard(card).map(e => e.value),
+          MnemonicStorage.get(card)
+        ].join(' '))
       }));
 
       // Sort by most needs review (lowest success rate, then by least seen)
@@ -642,6 +1040,12 @@ document.addEventListener('alpine:init', () => {
      */
     update(key, value) {
       this.values[key] = parseFloat(value);
+      SettingsStorage.update(this.values);
+    },
+
+    /** Update an on/off setting. */
+    setFlag(key, on) {
+      this.values[key] = !!on;
       SettingsStorage.update(this.values);
     },
 

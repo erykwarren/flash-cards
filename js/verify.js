@@ -638,3 +638,122 @@ window.TESTS.push(function () {
   const typed = SheetsService.parseCsv('Question,Answer,Phrase,Genre\nperro,dog,e,m\n');
   VERIFY.assertEqual('exact keyword header still types columns', typed[0].extras.map(e => e.label).join(), 'Phrase,Genre');
 });
+
+// ---- TextMatch: typed-answer checking (cases from the real sheet) ----
+window.TESTS.push(function () {
+  VERIFY.group('TextMatch.check');
+  const uig = "uigui ou uiguiq (littéralement ‘un oui-oui’)\nuiguimiuq ou uiguirmiuq (littéralement ‘un du oui-oui’)";
+  const ok = (typed, expected) => VERIFY.assertEqual(`"${typed}" accepted for "${expected.split('\n')[0]}"`, TextMatch.check(typed, expected).correct, true);
+  const ko = (typed, expected) => VERIFY.assertEqual(`"${typed}" rejected for "${expected}"`, TextMatch.check(typed, expected).correct, false);
+  ok('uiguiq', uig); ok('uiguimiuq', uig); ok('uigui', uig);
+  ok('nani', 'nani(i) ?'); ok('nanii', 'nani(i) ?');
+  ok('qimmiq', 'qimmiq (< qingmiq)');
+  ok('ijautiik', 'ijauti-ik');
+  ok('li', '-li');
+  ok('elle va', 'Il/elle va'); ok('il va', 'Il/elle va');
+  ok('male', 'homme / mâle ');
+  ok('familles', 'la ou les familles');
+  ok('famille', 'famille(s)'); ok('familles', 'famille(s)');
+  ok('Fille', 'fille (daughter)');
+  ok('boeuf musque', 'bœuf musqué');
+  ok('oui, merci', 'oui, merci');
+  ok('Ullaakkut', 'Ullaakkut (bonjour, matin)');
+  ok('pensée', 'idée, pensée'); ok('idee pensee', 'idée, pensée');
+  ok('Comment ça va, toi ?', 'Comment ça va, toi ?');
+  ko('aiviq', 'aivuq'); ko('', 'aivuq'); ko('uiguq', uig);
+  VERIFY.assertEqual('accents count when ignoreAccents is off', TextMatch.check('beluga', 'béluga', { accents: false }).correct, false);
+  VERIFY.assertEqual('closest variant for a near miss', TextMatch.check('uiguk', uig).closest, 'uigui');
+});
+
+window.TESTS.push(function () {
+  VERIFY.group('TextMatch.distance / diff / searchKey');
+  VERIFY.assertEqual('ivvit/iviit = 1', TextMatch.distance('ivvit', 'iviit'), 1);
+  VERIFY.assertEqual('transposition = 1', TextMatch.distance('abcd', 'abdc'), 1);
+  VERIFY.assertEqual('substitution = 1', TextMatch.distance('aivuq', 'aiviq'), 1);
+  VERIFY.assertEqual('identical = 0', TextMatch.distance('naaq', 'naaq'), 0);
+  const d = TextMatch.diff('aiviq', 'aivuq');
+  VERIFY.assertEqual('diff marks extra/missing', d.map(x => x.kind + ':' + x.t).join(' '), 'same:aiv extra:i missing:u same:q');
+  VERIFY.assertEqual('searchKey drops accents and hyphens', TextMatch.searchKey('Ijauti-ik Béluga'), 'ijautiik beluga');
+});
+
+// ---- Direction + think time ----
+window.TESTS.push(function () {
+  VERIFY.group('direction-aware stats and think-time modulation');
+  const originalReviews = localStorage.getItem('flashcards_reviews');
+  const originalSettings = localStorage.getItem('flashcards_settings');
+  try {
+    SettingsStorage.reset();
+    const day = 86400000, t0 = Date.now() - 10 * day;
+    const ev = (id, extra) => ({ id, cardId: 'c_dir', deckId: 'd', startedAt: new Date(t0).toISOString(),
+      answeredAt: new Date(t0 + Number(id.slice(1)) * 1000).toISOString(), durationMs: 1000, outcome: 'correct', ...extra });
+    localStorage.setItem('flashcards_reviews', JSON.stringify([
+      ev('e1'), ev('e2'),                                  // legacy: no direction, no thinkMs
+      ev('e3', { direction: 'reverse', thinkMs: 2000 }),   // fast
+      ev('e4', { direction: 'reverse', thinkMs: 15000 })   // slow
+    ]));
+    const fwd = ReviewStorage.getCardStats('c_dir');
+    VERIFY.assertEqual('legacy events count as forward', fwd.totalReviews, 2);
+    VERIFY.assertApprox('legacy stability unchanged (1×2×2)', fwd.stability, 4);
+    const rev = ReviewStorage.getCardStats('c_dir', 'reverse');
+    VERIFY.assertEqual('reverse memory is separate', rev.totalReviews, 2);
+    VERIFY.assertApprox('fast ×1.3 then slow max(1, 2×0.7)', rev.stability, 1 * 2 * 1.3 * 1.4);
+    VERIFY.assertEqual('avg think time', rev.avgThinkMs, 8500);
+    VERIFY.assertEqual('fast streak broken by slow last answer', rev.fastStreak, 0);
+    VERIFY.assertApprox('slow factor never below 1', Scheduler.successFactor({ thinkMs: 60000 }, { successMultiplier: 1.2, slowThresholdSec: 10, slowPenalty: 0.5 }), 1);
+    ReviewStorage.update('e4', { outcome: 'incorrect' });
+    VERIFY.assertEqual('update changes outcome', ReviewStorage.getCardStats('c_dir', 'reverse').incorrect, 1);
+    ReviewStorage.delete('e4');
+    VERIFY.assertEqual('delete removes event', ReviewStorage.getCardStats('c_dir', 'reverse').totalReviews, 1);
+  } finally {
+    if (originalReviews === null) localStorage.removeItem('flashcards_reviews');
+    else localStorage.setItem('flashcards_reviews', originalReviews);
+    if (originalSettings === null) localStorage.removeItem('flashcards_settings');
+    else localStorage.setItem('flashcards_settings', originalSettings);
+  }
+});
+
+// ---- Mnemonics ----
+window.TESTS.push(function () {
+  VERIFY.group('MnemonicStorage');
+  const originalCards = localStorage.getItem('flashcards_cards');
+  const originalMn = localStorage.getItem('flashcards_mnemonics');
+  try {
+    const deckId = '__verify_mn__';
+    const c1 = { id: 'm1', deckId, question: 'famille(s)', answer: 'ilagiit', isArchived: false };
+    const c2 = { id: 'm2', deckId, question: 'fille', answer: 'panik', isArchived: false };
+    const c3 = { id: 'm3', deckId, question: 'Fille', answer: 'paniapik', isArchived: false };
+    localStorage.setItem('flashcards_cards', JSON.stringify([c1, c2, c3]));
+    MnemonicStorage.set(c1, 'il hérite');
+    VERIFY.assertEqual('roundtrip', MnemonicStorage.get(c1), 'il hérite');
+    const edited = { ...c1, id: 'm1b', answer: 'ilagiik' };
+    localStorage.setItem('flashcards_cards', JSON.stringify([{ ...c1, isArchived: true }, edited, c2, c3]));
+    VERIFY.assertEqual('survives an answer edit', MnemonicStorage.get(edited), 'il hérite');
+    MnemonicStorage.set(c2, 'pa-nik');
+    VERIFY.assertEqual('duplicate question keeps cards apart', MnemonicStorage.get(c3), '');
+    MnemonicStorage.set(edited, '  ');
+    VERIFY.assertEqual('empty text deletes', MnemonicStorage.get(edited), '');
+  } finally {
+    if (originalCards === null) localStorage.removeItem('flashcards_cards');
+    else localStorage.setItem('flashcards_cards', originalCards);
+    if (originalMn === null) localStorage.removeItem('flashcards_mnemonics');
+    else localStorage.setItem('flashcards_mnemonics', originalMn);
+  }
+});
+
+// ---- Pairs ----
+window.TESTS.push(function () {
+  VERIFY.group('Pairs');
+  const mk = (id, answer) => ({ id, question: id, answer });
+  const cards = [mk('a', 'ivvili?'), mk('b', 'ivvilu'), mk('c', 'ai'), mk('d', 'au'),
+    mk('e', 'qimmiq (< qingmiq)'), mk('f', 'qimmiit'), mk('g', 'aivuq'), mk('h', 'aiviq'), mk('i', 'aivuq')];
+  const map = Pairs.neighbors(cards);
+  VERIFY.assertEqual('ivvili?/ivvilu paired', (map.get('a') || []).join(), 'b');
+  VERIFY.assertEqual('short words not paired', map.has('c') || map.has('d'), false);
+  VERIFY.assertEqual('distance 2 not paired', map.has('e'), false);
+  VERIFY.assertEqual('identical answers not paired with each other', (map.get('g') || []).join(), 'h');
+  VERIFY.assertEqual('several neighbors listed', (map.get('h') || []).sort().join(), 'g,i');
+  const R = { g: 0.9, i: 0.2 };
+  VERIFY.assertEqual('weakest eligible partner', Pairs.pickPartner('h', map, () => true, id => R[id]), 'i');
+  VERIFY.assertEqual('ineligible skipped', Pairs.pickPartner('h', map, id => id !== 'i', id => R[id]), 'g');
+  VERIFY.assertEqual('none eligible → null', Pairs.pickPartner('h', map, () => false, id => R[id]), null);
+});
