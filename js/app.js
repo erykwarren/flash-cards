@@ -6,6 +6,31 @@
 console.log(`Flashcards App [${window.APP_VERSION || 'dev'}] - ${window.APP_BUILD_TIME || 'unknown build time'}`);
 
 /**
+ * Self-update: phones (home-screen apps especially) keep serving a cached
+ * page. On load and whenever the app returns to the foreground, ask the
+ * server for version.js uncached; if the deployed version differs, reload.
+ * Skipped in dev, never during a study session, at most once per version.
+ */
+window.checkForUpdate = async function () {
+  const current = window.APP_VERSION;
+  if (!current || current.startsWith('dev') || current.endsWith('-dirty')) return;
+  if (window.Alpine && Alpine.store('session')?.isActive) return;
+  try {
+    const res = await fetch('version.js?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) return;
+    const live = (await res.text()).match(/APP_VERSION = '([^']+)'/)?.[1];
+    if (!live || live === current) return;
+    if (sessionStorage.getItem('flashcards_reloaded_for') === live) return; // no reload loop
+    sessionStorage.setItem('flashcards_reloaded_for', live);
+    location.reload();
+  } catch (e) { /* offline: keep the cached app */ }
+};
+window.addEventListener('load', () => window.checkForUpdate());
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') window.checkForUpdate();
+});
+
+/**
  * Tailwind size class for a card's headword: long, multi-variant answers
  * step down so they stay readable on a phone. `small` = one card of a pair.
  */

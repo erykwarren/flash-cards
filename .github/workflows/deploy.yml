@@ -36,6 +36,8 @@ jobs:
           printf "window.APP_VERSION = '%s';\nwindow.APP_GIT_SHA = '%s';\nwindow.APP_BUILD_TIME = '%s';\n" "$GIT_SHA" "$GIT_SHA" "$BUILD_TIME" > version.js
           echo "Generated version.js: ${GIT_SHA} (${BUILD_TIME})"
           cat version.js
+          # Cache-busting: asset URLs change with every deploy.
+          sed -i "s/?v=dev/?v=${GIT_SHA}/g" index.html
       
       - name: Setup Pages
         uses: actions/configure-pages@v4
