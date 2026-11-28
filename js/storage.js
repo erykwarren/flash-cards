@@ -168,14 +168,89 @@ const CardStorage = {
   },
 
   /**
-   * Active cards of a deck restricted to the given categories (tab gids).
-   * `categories` null/undefined means all categories.
+   * Facets of a card: `card.facets`, or for legacy cards (tab gids in
+   * `categories`) `{ 'Catégorie': [tab names] }` via `deck.tabs`.
+   * @returns {Object<string, string[]>}
    */
-  getByDeckAndCategories(deckId, categories) {
+  facetsOf(card, deck) {
+    if (card.facets) return card.facets;
+    if (!card.categories) return {};
+    const tabs = (deck && deck.tabs) || [];
+    const names = card.categories.map(gid => {
+      const t = tabs.find(x => x.gid === gid);
+      return t ? t.name : gid;
+    });
+    return { 'Catégorie': names };
+  },
+
+  /**
+   * Active cards of a deck matching `filters` ({[dim]: values[]}). A dimension
+   * absent or null is unrestricted; values OR within a dimension, AND across.
+   * `filters` null/undefined means all cards.
+   */
+  getByDeckAndFilters(deckId, filters) {
     const cards = this.getByDeck(deckId);
-    if (!categories) return cards;
-    const wanted = new Set(categories);
-    return cards.filter(c => (c.categories || []).some(g => wanted.has(g)));
+    if (!filters) return cards;
+    const active = Object.entries(filters).filter(([, values]) => values);
+    if (active.length === 0) return cards;
+    const deck = DeckStorage.getById(deckId);
+    return cards.filter(c => {
+      const facets = this.facetsOf(c, deck);
+      return active.every(([dim, values]) => (facets[dim] || []).some(v => values.includes(v)));
+    });
+  },
+
+  /**
+   * Filterable dimensions of a deck: [{ name, values: [{value, count}] }],
+   * in `deck.dimensions` order (then first appearance), values in first
+   * appearance order. Dimensions with fewer than 2 values are omitted.
+   */
+  dimensionValues(deckId) {
+    const deck = DeckStorage.getById(deckId);
+    const counts = new Map(); // dim -> Map(value -> count)
+    for (const card of this.getByDeck(deckId)) {
+      for (const [dim, values] of Object.entries(this.facetsOf(card, deck))) {
+        if (!counts.has(dim)) counts.set(dim, new Map());
+        const m = counts.get(dim);
+        for (const v of values) m.set(v, (m.get(v) || 0) + 1);
+      }
+    }
+    const order = ((deck && deck.dimensions) || []).filter(d => counts.has(d));
+    for (const d of counts.keys()) if (!order.includes(d)) order.push(d);
+    return order
+      .map(name => ({ name, values: [...counts.get(name)].map(([value, count]) => ({ value, count })) }))
+      .filter(d => d.values.length >= 2);
+  },
+
+  /** Sheet-derived content of a card (everything but id, question, answer). */
+  _content(data) {
+    return {
+      extras: data.extras || [],
+      facets: data.facets || {},
+      type: data.type,
+      family: data.family,
+      components: data.components,
+      items: data.items,
+      paradigm: data.paradigm
+    };
+  },
+
+  /** Whether a stored card's content differs from `content` (facet arrays compared sorted). */
+  _changed(existing, content) {
+    if (!existing.facets) return true; // legacy card: rewrite with facets
+    const key = (c) => {
+      const facets = {};
+      for (const dim of Object.keys(c.facets).sort()) facets[dim] = [...c.facets[dim]].sort();
+      return JSON.stringify({ ...c, facets });
+    };
+    const current = { ...this._content(existing), extras: CardExtras.forCard(existing) };
+    return key(current) !== key(content);
+  },
+
+  /** Card ID of a CardData: grouped cards use their `idKey`. */
+  _idOf(deckId, data) {
+    const key = data.idKey || data;
+    return generateCardId(deckId, key.question, key.answer);
   },
 
   getById(id) {
@@ -185,19 +260,15 @@ const CardStorage = {
 
   async create(card) {
     const cards = this.getAll();
-    const id = await generateCardId(card.deckId, card.question, card.answer);
-    
+    const id = await this._idOf(card.deckId, card);
+    const content = this._content(card);
+
     // Check if card already exists
     const existing = cards.find(c => c.id === id);
     if (existing) {
-      // Unarchive if it was archived, and update extras if they changed
-      const extras = card.extras || [];
-      if (existing.isArchived || JSON.stringify(CardExtras.forCard(existing)) !== JSON.stringify(extras)) {
-        return this.update(id, {
-          isArchived: false,
-          extras,
-          example: undefined
-        });
+      // Unarchive if it was archived, and update content if it changed
+      if (existing.isArchived || this._changed(existing, content)) {
+        return this.update(id, { isArchived: false, ...content, example: undefined, categories: undefined });
       }
       return existing;
     }
@@ -207,8 +278,7 @@ const CardStorage = {
       deckId: card.deckId,
       question: card.question.trim(),
       answer: card.answer.trim(),
-      extras: card.extras || [],
-      categories: card.categories || [],
+      ...content,
       isArchived: false,
       createdAt: new Date().toISOString()
     };
@@ -248,7 +318,7 @@ const CardStorage = {
   /**
    * Bulk create/update cards (for sync)
    * @param {string} deckId - Deck ID
-   * @param {Array} cardData - Array of {question, answer, extras, categories} objects
+   * @param {Array} cardData - CardData objects ({question, answer, extras, facets, type, …, idKey?})
    * @returns {Promise<{created: number, updated: number, archived: number}>}
    */
   async syncCards(deckId, cardData) {
@@ -259,23 +329,22 @@ const CardStorage = {
 
     // Create or update cards from spreadsheet
     for (const data of cardData) {
-      const id = await generateCardId(deckId, data.question, data.answer);
+      const id = await this._idOf(deckId, data);
       newCardIds.add(id);
-      
+
       const existing = existingCards.find(c => c.id === id);
       if (existing) {
-        const categories = data.categories || [];
-        const categoriesChanged =
-          JSON.stringify([...(existing.categories || [])].sort()) !== JSON.stringify([...categories].sort());
-        const extras = data.extras || [];
-        const extrasChanged = JSON.stringify(CardExtras.forCard(existing)) !== JSON.stringify(extras);
-        // Update if archived, or if extras or categories changed
-        if (existing.isArchived || extrasChanged || categoriesChanged) {
+        const content = this._content(data);
+        // Update if archived, or if any sheet-derived content changed
+        if (existing.isArchived || this._changed(existing, content)) {
+          // A grouped card's text is the join of its items, so it follows them.
+          const text = data.idKey ? { question: data.question.trim(), answer: data.answer.trim() } : {};
           this.update(id, {
             isArchived: false,
-            extras,
+            ...text,
+            ...content,
             example: undefined, // legacy field, superseded by extras
-            categories
+            categories: undefined // legacy field, superseded by facets
           });
           updated++;
         }

@@ -40,6 +40,17 @@ window.wordSize = function (text, small) {
   return steps[n > 40 ? 2 : n > 18 ? 1 : 0];
 };
 
+/**
+ * Card filters for a list of category tab gids (the session picker's
+ * selection): `{ 'Catégorie': [tab names] }`, or null for all.
+ */
+function categoryFilters(deckId, gids) {
+  if (!gids) return null;
+  const deck = DeckStorage.getById(deckId);
+  const tabs = (deck && deck.tabs) || [];
+  return { 'Catégorie': gids.map(g => (tabs.find(t => t.gid === g) || { name: g }).name) };
+}
+
 document.addEventListener('alpine:init', () => {
   // 🔊 button for an audio extra. Falls back to a plain link when the browser
   // can't play the URL (e.g. Google Drive share links).
@@ -242,7 +253,8 @@ document.addEventListener('alpine:init', () => {
           spreadsheetId: parsed.spreadsheetId,
           gid: parsed.gid,
           csvUrl,
-          tabs: result.tabs
+          tabs: result.tabs,
+          dimensions: result.dimensions
         });
 
         const syncStats = await CardStorage.syncCards(deck.id, result.cards);
@@ -292,12 +304,12 @@ document.addEventListener('alpine:init', () => {
     getDeckCategories(deckId) {
       const deck = DeckStorage.getById(deckId);
       if (!deck || !deck.tabs) return [];
-      const cards = CardStorage.getByDeck(deckId);
+      const names = CardStorage.getByDeck(deckId).map(c => CardStorage.facetsOf(c, deck)['Catégorie'] || []);
       return deck.tabs
         .map(t => ({
           gid: t.gid,
           name: t.name,
-          count: cards.filter(c => (c.categories || []).includes(t.gid)).length
+          count: names.filter(n => n.includes(t.name)).length
         }))
         .filter(t => t.count > 0);
     },
@@ -349,7 +361,7 @@ document.addEventListener('alpine:init', () => {
       if (this.picker.all) {
         return CardStorage.getByDeck(this.picker.deckId).length;
       }
-      return CardStorage.getByDeckAndCategories(this.picker.deckId, this.picker.selected).length;
+      return CardStorage.getByDeckAndFilters(this.picker.deckId, categoryFilters(this.picker.deckId, this.picker.selected)).length;
     },
 
     closePicker() {
@@ -426,6 +438,7 @@ document.addEventListener('alpine:init', () => {
     currentDeckId: null,
     // Categories (tab gids) being studied; null = all
     categories: null,
+    filters: null,
     // 'forward' (column A → B) or 'reverse' (B → A); each has its own memory
     direction: 'forward',
     // 'flip' (tap to reveal, grade yourself) or 'type' (type the answer)
@@ -502,7 +515,7 @@ document.addEventListener('alpine:init', () => {
     // ---- picking ---------------------------------------------------------
 
     _sessionCards() {
-      let cards = CardStorage.getByDeckAndCategories(this.currentDeckId, this.cardIds ? null : this.categories);
+      let cards = CardStorage.getByDeckAndFilters(this.currentDeckId, this.cardIds ? null : this.filters);
       if (this.cardIds) {
         const only = new Set(this.cardIds);
         cards = cards.filter(c => only.has(c.id));
@@ -563,7 +576,7 @@ document.addEventListener('alpine:init', () => {
       const opts = {
         excludeCardIds: [...just],
         excludeNew,
-        categories: this.categories,
+        filters: this.filters,
         direction: this.direction
       };
       const picked = Scheduler.pickNextCard(this.currentDeckId, opts);
@@ -630,7 +643,8 @@ document.addEventListener('alpine:init', () => {
       const categories = opts.categories || null;
       const cardIds = opts.cardIds && opts.cardIds.length ? [...opts.cardIds] : null;
 
-      let cards = CardStorage.getByDeckAndCategories(deckId, cardIds ? null : categories);
+      const filters = categoryFilters(deckId, categories);
+      let cards = CardStorage.getByDeckAndFilters(deckId, cardIds ? null : filters);
       if (cardIds) {
         const only = new Set(cardIds);
         cards = cards.filter(c => only.has(c.id));
@@ -644,6 +658,7 @@ document.addEventListener('alpine:init', () => {
       this._flipTimer = null;
       this.currentDeckId = deckId;
       this.categories = categories;
+      this.filters = filters;
       this.direction = opts.direction === 'reverse' ? 'reverse' : 'forward';
       this.inputMode = opts.inputMode === 'type' ? 'type' : 'flip';
       this.cardIds = cardIds;

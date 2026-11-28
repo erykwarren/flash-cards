@@ -911,3 +911,82 @@ window.TESTS.push(function () {
   VERIFY.assertEqual('spanish: identical output', j(Families.buildCards(esRows)),
     j(esRows.map(r => ({ question: r.question, answer: r.answer, extras: r.extras, facets: {}, type: 'mot' }))));
 });
+
+// ---- Facets: stored on cards, filtered by dimension ----
+window.TESTS.push(async function () {
+  VERIFY.group('facets');
+  const keys = ['flashcards_cards', 'flashcards_reviews', 'flashcards_decks'];
+  const saved = keys.map(k => localStorage.getItem(k));
+  const card = (question, answer, facets) => ({ question, answer, extras: [], facets, type: 'mot' });
+  const names = (dims) => JSON.stringify(dims.map(d => d.name));
+
+  try {
+    for (const k of keys) localStorage.setItem(k, JSON.stringify([]));
+    const d = '__verify_facets_deck__';
+    localStorage.setItem('flashcards_decks', JSON.stringify([{ id: d, name: 'F', dimensions: ['Thème', 'Leçon'] }]));
+
+    const base = [
+      card('arbre', 'a', { 'Leçon': ['2'] }),
+      card('bois', 'b', { 'Leçon': ['4'], 'Thème': ['Animaux'] }),
+      card('ciel', 'c', {})
+    ];
+    await CardStorage.syncCards(d, base);
+    VERIFY.assertEqual('null filters → all 3', CardStorage.getByDeckAndFilters(d, null).length, 3);
+    VERIFY.assertEqual('OR within a dimension', CardStorage.getByDeckAndFilters(d, { 'Leçon': ['2', '4'] }).length, 2);
+    VERIFY.assertEqual('AND across dimensions',
+      CardStorage.getByDeckAndFilters(d, { 'Leçon': ['4'], 'Thème': ['Animaux'] }).length, 1);
+    VERIFY.assertEqual('null dimension = no restriction', CardStorage.getByDeckAndFilters(d, { 'Thème': null }).length, 3);
+    const stored = CardStorage.getAll().find(c => c.question === 'bois');
+    VERIFY.assertEqual('stored card keeps facets', JSON.stringify(stored.facets), JSON.stringify(base[1].facets));
+    VERIFY.assertEqual('stored card has no categories', 'categories' in stored, false);
+
+    VERIFY.assertEqual('dimensionValues omits single-value dims', names(CardStorage.dimensionValues(d)), JSON.stringify(['Leçon']));
+    const lecon = CardStorage.dimensionValues(d)[0];
+    VERIFY.assertEqual('dimensionValues values + counts', JSON.stringify(lecon && lecon.values),
+      JSON.stringify([{ value: '2', count: 1 }, { value: '4', count: 1 }]));
+    await CardStorage.syncCards(d, [...base, card('dune', 'e', { 'Thème': ['Plantes'] })]);
+    VERIFY.assertEqual('dimensionValues in deck.dimensions order', names(CardStorage.dimensionValues(d)), JSON.stringify(['Thème', 'Leçon']));
+
+    const picked = Scheduler.pickNextCard(d, { filters: { 'Leçon': ['2'] } });
+    VERIFY.assertEqual('pickNextCard honors filters', picked && picked.question, 'arbre');
+
+    // Grouped card: adding an item keeps its id and history.
+    const g = '__verify_facets_group__';
+    const item = (question, answer) => ({ question, answer, gloss: '', syllabic: '' });
+    const grouped = (items) => ({
+      question: items.map(x => x.question).join(' / '), answer: items.map(x => x.answer).join(' / '),
+      extras: [], facets: {}, type: 'forme', items, idKey: { question: 'una|group', answer: 'abs' }
+    });
+    const two = [item('celui-ci', 'una'), item('ceux-ci', 'ukua')];
+    await CardStorage.syncCards(g, [grouped(two)]);
+    const gid = await generateCardId(g, 'una|group', 'abs');
+    VERIFY.assert('grouped card id from idKey', !!CardStorage.getById(gid));
+    VERIFY.assertEqual('idKey not stored', CardStorage.getById(gid) && 'idKey' in CardStorage.getById(gid), false);
+    const now = new Date().toISOString();
+    localStorage.setItem('flashcards_reviews', JSON.stringify([
+      { id: 'rev_g', cardId: gid, deckId: g, startedAt: now, answeredAt: now, durationMs: 1000, outcome: 'correct' }
+    ]));
+    const s2 = await CardStorage.syncCards(g, [grouped([...two, item('ces deux-ci', 'ukuak')])]);
+    VERIFY.assertEqual('adding an item creates nothing', s2.created, 0);
+    VERIFY.assertEqual('adding an item updates the card', s2.updated, 1);
+    VERIFY.assertEqual('grouped card now has 3 items', (CardStorage.getById(gid).items || []).length, 3);
+    VERIFY.assertEqual('grouped card history kept', ReviewStorage.getCardStats(gid).totalReviews, 1);
+    const s3 = await CardStorage.syncCards(g, [grouped([...two, item('ces deux-ci', 'ukuak')])]);
+    VERIFY.assertEqual('unchanged re-sync updates nothing', s3.updated, 0);
+
+    // Legacy card: categories (gids) mapped to tab names.
+    const l = '__verify_facets_legacy__';
+    const decks = JSON.parse(localStorage.getItem('flashcards_decks'));
+    decks.push({ id: l, name: 'L', tabs: [{ gid: '7', name: 'Animaux' }] });
+    localStorage.setItem('flashcards_decks', JSON.stringify(decks));
+    const cards = JSON.parse(localStorage.getItem('flashcards_cards'));
+    cards.push({ id: 'legacy1', deckId: l, question: 'loup', answer: 'wolf', extras: [], categories: ['7'], isArchived: false });
+    localStorage.setItem('flashcards_cards', JSON.stringify(cards));
+    VERIFY.assertEqual('legacy categories → Catégorie facet',
+      CardStorage.getByDeckAndFilters(l, { 'Catégorie': ['Animaux'] }).length, 1);
+    VERIFY.assertEqual('legacy: other category excluded',
+      CardStorage.getByDeckAndFilters(l, { 'Catégorie': ['Verbes'] }).length, 0);
+  } finally {
+    keys.forEach((k, i) => saved[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, saved[i]));
+  }
+});
