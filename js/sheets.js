@@ -253,7 +253,7 @@ const SheetsService = {
   hasTypeColumn(text) {
     const rows = this._splitCsv(text);
     if (rows.length === 0 || !this.isHeaderRow(rows[0])) return false;
-    return rows[0].some(c => /^#\s*type\s*$/i.test(String(c || '')));
+    return !!CardExtras.typeColumn(CardExtras.columnKinds(rows[0], rows[0].length));
   },
 
   /** Facet names (`#` headers, without `#`) of a CSV, in column order. */

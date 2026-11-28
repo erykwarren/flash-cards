@@ -617,14 +617,14 @@ window.TESTS.push(async function () {
       { id, deckId, question: 'chien', answer: 'dog', example: 'old', categories: [], isArchived: false }
     ]));
     const extras = [{ kind: 'syllabic', label: 'Syllabic', value: 'ᕿᒻᒥᖅ' }];
-    const s = await CardStorage.syncCards(deckId, [{ question: 'chien', answer: 'dog', extras, categories: [] }]);
+    const s = await CardStorage.syncCards(deckId, [{ question: 'chien', answer: 'dog', extras, facets: {} }]);
     const c = CardStorage.getById(id);
     VERIFY.assertEqual('legacy card updated, same id', s.updated, 1);
     VERIFY.assertEqual('extras stored', JSON.stringify(c.extras), JSON.stringify(extras));
     VERIFY.assertEqual('example key removed', 'example' in c, false);
-    const s2 = await CardStorage.syncCards(deckId, [{ question: 'chien', answer: 'dog', extras, categories: [] }]);
+    const s2 = await CardStorage.syncCards(deckId, [{ question: 'chien', answer: 'dog', extras, facets: {} }]);
     VERIFY.assertEqual('unchanged extras → no update', s2.updated, 0);
-    await CardStorage.syncCards(deckId, [{ question: 'loup', answer: 'wolf', extras, categories: [] }]);
+    await CardStorage.syncCards(deckId, [{ question: 'loup', answer: 'wolf', extras, facets: {} }]);
     const w = CardStorage.getById(await generateCardId(deckId, 'loup', 'wolf'));
     VERIFY.assertEqual('new card gets extras', w.extras[0].value, 'ᕿᒻᒥᖅ');
   } finally {
@@ -737,6 +737,14 @@ window.TESTS.push(function () {
     VERIFY.assertEqual('duplicate question keeps cards apart', MnemonicStorage.get(c3), '');
     MnemonicStorage.set(edited, '  ');
     VERIFY.assertEqual('empty text deletes', MnemonicStorage.get(edited), '');
+    // Grouped card: keyed by ID, so a form joining (question grows) keeps it.
+    const g1 = { id: 'mg', deckId, question: 'celui-ci', answer: 'una', items: [{ question: 'celui-ci', answer: 'una' }], isArchived: false };
+    MnemonicStorage.set(g1, 'un, deux');
+    const g2 = { ...g1, question: 'celui-ci / ceux-ci', answer: 'una / ukua', items: g1.items.concat([{ question: 'ceux-ci', answer: 'ukua' }]) };
+    VERIFY.assertEqual('grouped: survives a form joining', MnemonicStorage.get(g2), 'un, deux');
+    VERIFY.assertEqual('grouped: key by id', MnemonicStorage.key(g1), deckId + '|group|mg');
+    VERIFY.assertEqual('plain card key unchanged', MnemonicStorage.key(c2), deckId + '|' + TextMatch.canon('fille') + '|' + TextMatch.canon('panik'));
+    VERIFY.assertEqual('plain card with a grouped twin question not affected', MnemonicStorage.get({ ...c1, id: 'mx', question: 'celui-ci' }), '');
   } finally {
     if (originalCards === null) localStorage.removeItem('flashcards_cards');
     else localStorage.setItem('flashcards_cards', originalCards);
@@ -764,11 +772,15 @@ window.TESTS.push(function () {
   const more = Pairs.neighbors(cards.concat([
     { id: 'gr', question: 'x', answer: 'ivvilu', items: [{ question: 'x', answer: 'ivvilu' }] },
     { id: 'ph', question: 'y', answer: 'ivvilo', type: 'phrase' },
-    { id: 'mo', question: 'z', answer: 'ivvilx', type: 'mot' }
+    { id: 'mo', question: 'z', answer: 'ivvilx', type: 'mot' },
+    { id: 've', question: 'w', answer: 'ivvilz', type: 'verbe' },
+    { id: 'fo', question: 'v', answer: 'ivvily', type: 'forme' }
   ]));
   VERIFY.assertEqual('grouped card not paired', more.has('gr'), false);
   VERIFY.assertEqual('phrase card not paired', more.has('ph'), false);
   VERIFY.assertEqual('mot card still paired', more.has('mo'), true);
+  VERIFY.assertEqual('free #Type (verbe) still paired', more.has('ve'), true);
+  VERIFY.assertEqual('forme card not paired', more.has('fo'), false);
 });
 
 // ---- Metadata columns ----
@@ -788,6 +800,18 @@ window.TESTS.push(function () {
   const t = SheetsService.parseCsv('Français,Inuktitut,#Type\nvie,inuusiq,\n');
   VERIFY.assertEqual('#Type header recognized', t.length === 1 && t[0].question === 'vie', true);
   VERIFY.assertEqual('empty type = mot', t[0] && t[0].type, 'mot');
+  VERIFY.assertEqual('empty type: facet Type = [mot]', j(t[0] && t[0].facets), j({ Type: ['mot'] }));
+  const tv = SheetsService.parseCsv('Français,Inuktitut,#Type\naller,aullaq,verbe\n');
+  VERIFY.assertEqual('free type kept as facet', j(tv[0] && tv[0].facets), j({ Type: ['verbe'] }));
+  const bare = SheetsService.parseCsv('Français,Inuktitut,#,#Leçon\nchien,qimmiq,x,3\n');
+  VERIFY.assertEqual('bare # column ignored', j(bare[0] && bare[0].facets), j({ 'Leçon': ['3'] }));
+  VERIFY.assertEqual('bare # not a facet column', j(SheetsService.facetColumns('Français,Inuktitut,#,#Leçon\nchien,qimmiq,x,3\n')), j(['Leçon']));
+  for (const h of ['#Typé', '# type', '#TYPE ']) {
+    const csvH = `Français,Inuktitut,${h}\nvie,inuusiq,forme\n`;
+    VERIFY.assertEqual(`hasTypeColumn "${h}"`, SheetsService.hasTypeColumn(csvH), true);
+    VERIFY.assertEqual(`metaFromRow type via "${h}"`, (SheetsService.parseCsv(csvH)[0] || {}).type, 'forme');
+  }
+  VERIFY.assertEqual('hasTypeColumn: #Types is not #Type', SheetsService.hasTypeColumn('Français,Inuktitut,#Types\nvie,inuusiq,x\n'), false);
 
   const l = SheetsService.parseCsv('Français,Inuktitut,#Leçon\nchien,qimmiq,3\n');
   VERIFY.assertEqual('facet-only header counts as header', l.length, 1);
@@ -909,7 +933,42 @@ window.TESTS.push(function () {
     unresolved = null;
   }
   VERIFY.assertEqual('unresolved: one card', unresolved && unresolved.length, 1);
-  VERIFY.assertEqual('unresolved: no family', unresolved && 'family' in unresolved[0], false);
+  VERIFY.assertEqual('unresolved: family shown as plain text', j(unresolved && unresolved[0].family), j({ base: 'qimmik', baseMeaning: null, gloss: 'ABS.P' }));
+  VERIFY.assertEqual('unresolved: no paradigm', unresolved && 'paradigm' in unresolved[0], false);
+  const fu0 = unresolved && CardExtras.faces(unresolved[0], 'forward');
+  VERIFY.assertEqual('unresolved: back.formOf', fu0 && fu0.back.formOf && fu0.back.formOf.base, 'qimmik');
+  const plainMot = Families.buildCards([row('chien', 'qimmiq', { of: 'qimmik' })])[0];
+  VERIFY.assertEqual('mot with De: no family', 'family' in plainMot, false);
+
+  // Free #Type values count as words when resolving De.
+  const freeT = Families.buildCards([
+    row('une phrase', 'aullaq', { type: 'phrase' }),
+    row('partir', 'aullaq', { type: 'verbe' }),
+    row('il part', 'aullaqtuq', { type: 'forme', of: 'aullaq', gloss: 'IND.3S' })
+  ]);
+  const ft = freeT.find(c => c.answer === 'aullaqtuq') || {};
+  VERIFY.assertEqual('De prefers a verbe row over a phrase', ft.family && ft.family.baseMeaning, 'partir');
+
+  // Grouped card keeps each row's non-gloss/syllabic extras on its item.
+  const audio = { kind: 'audio', label: 'Audio', value: 'http://x/una.mp3' };
+  const note = { kind: 'notes', label: 'Notes', value: 'proche' };
+  const gx = Families.buildCards([
+    { ...row('celui-ci', 'una', { gloss: 'ABS.S', group: 'abs' }), extras: [{ kind: 'gloss', label: 'Glose', value: 'ABS.S' }, { kind: 'syllabic', label: 'Syllabaire', value: 'ᐅᓇ' }, audio, note] },
+    { ...row('ceux-ci', 'ukua', { type: 'forme', of: 'una', gloss: 'ABS.DP', group: 'abs' }), extras: [{ kind: 'gloss', label: 'Glose', value: 'ABS.DP' }, { kind: 'text', label: 'Genre', value: 'pl' }] }
+  ])[0] || {};
+  VERIFY.assertEqual('group item 0 extras (no gloss/syllabic)', j((gx.items || [])[0] && gx.items[0].extras), j([audio, note]));
+  VERIFY.assertEqual('group item 1 extras', j((gx.items || [])[1] && gx.items[1].extras), j([{ kind: 'text', label: 'Genre', value: 'pl' }]));
+  VERIFY.assertEqual('group item 0 syllabic kept', (gx.items || [])[0] && gx.items[0].syllabic, 'ᐅᓇ');
+  VERIFY.assertEqual('group card extras still empty', j(gx.extras), '[]');
+  const gf = CardExtras.faces(gx, 'forward');
+  VERIFY.assertEqual('group fwd: line audio on back', j(gf.back.lines.map(l => l.audio)), j([['http://x/una.mp3'], []]));
+  VERIFY.assertEqual('group fwd: line body on back', j(gf.back.lines.map(l => l.body.map(e => e.value))), j([['proche'], ['pl']]));
+  VERIFY.assertEqual('group fwd: front lines bare', gf.front.lines.every(l => !l.audio.length && !l.body.length && !l.images.length), true);
+  VERIFY.assertEqual('group fwd: no card-level audio/body', gf.back.audio.length + gf.back.body.length, 0);
+  const gr = CardExtras.faces(gx, 'reverse');
+  VERIFY.assertEqual('group rev: line audio follows column B (front)', j(gr.front.lines.map(l => l.audio)), j([['http://x/una.mp3'], []]));
+  VERIFY.assertEqual('group rev: line body on answer side (back)', j(gr.back.lines.map(l => l.body.map(e => e.value))), j([['proche'], ['pl']]));
+  VERIFY.assertEqual('group rev: front lines no body', gr.front.lines.every(l => !l.body.length), true);
 
   // Spanish regression: no metadata → identical cards, no extra keys.
   const esRows = [

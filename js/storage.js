@@ -662,6 +662,8 @@ const SettingsStorage = {
  * people sharing a sheet don't see each other's). Keyed by the question text
  * rather than the card id so they survive edits to the answer in the sheet;
  * when two cards of a deck share a question, the answer is added to the key.
+ * A grouped card (`items`) is keyed by its ID instead (`deckId|group|id`),
+ * since its question is the join of its forms and changes when one joins.
  */
 const MnemonicStorage = {
   _all() {
@@ -669,6 +671,8 @@ const MnemonicStorage = {
   },
 
   key(card) {
+    // A grouped card's question grows as forms join; its ID doesn't.
+    if (Array.isArray(card.items)) return `${card.deckId}|group|${card.id}`;
     const q = TextMatch.canon(card.question);
     const dup = CardStorage.getByDeck(card.deckId)
       .some(c => c.id !== card.id && TextMatch.canon(c.question) === q);

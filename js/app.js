@@ -231,7 +231,7 @@ document.addEventListener('alpine:init', () => {
 
       this.setLoading(true);
       try {
-        // The deck covers the whole spreadsheet: every tab is a category.
+        // The deck covers the whole spreadsheet (card tabs, see fetchSpreadsheet).
         const result = await SheetsService.fetchSpreadsheet(parsed.spreadsheetId);
         if (!result.success) {
           return { success: false, message: result.error };

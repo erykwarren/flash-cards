@@ -15,13 +15,14 @@ const Pairs = {
   /**
    * Map of cardId → ids of its look-alikes (Damerau distance exactly 1,
    * both keys at least MIN_LENGTH long). Only plain word cards take part:
-   * grouped cards (`items`) and form/phrase cards (`type` other than `mot`) are skipped.
+   * grouped cards (`items`) and `forme`/`phrase` cards are skipped (free
+   * `#Type` values such as `verbe` only filter, so those cards take part).
    * @param {Array} cards
    * @returns {Map<string, string[]>}
    */
   neighbors(cards) {
     const keyed = cards
-      .filter(c => !c.items && (!c.type || c.type === 'mot'))
+      .filter(c => !c.items && c.type !== 'forme' && c.type !== 'phrase')
       .map(c => ({ id: c.id, k: this.key(c) }))
       .filter(x => x.k.length >= this.MIN_LENGTH);
     const map = new Map();

@@ -336,6 +336,21 @@
                                 <template x-if="l.syllabic">
                                   <p class="font-syllabic font-semibold mt-1 break-words" :class="wordSize(l.syllabic, true)" x-text="l.syllabic"></p>
                                 </template>
+                                <template x-if="l.audio.length">
+                                  <div class="flex justify-center gap-2 mt-2">
+                                    <template x-for="(u, k) in l.audio" :key="card.id + '|fla|' + i + '|' + k">
+                                      <span x-data="audioButton(u)">
+                                        <button x-show="!failed" type="button" @mousedown.prevent @click.stop="play(); $el.blur()"
+                                          class="w-9 h-9 grid place-items-center rounded-full border border-ink/15 hover:border-ink/40 transition-colors"
+                                          :class="playing && 'bg-accent/15 text-accent border-accent/60'" aria-label="Écouter">
+                                          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linejoin="round" d="M4 10v4h3l5 4V6L7 10H4z"/><path stroke-linecap="round" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+                                        </button>
+                                        <a x-show="failed" :href="url" target="_blank" rel="noopener" @click.stop
+                                          class="text-sm text-hint-ink underline">Ouvrir l'audio</a>
+                                      </span>
+                                    </template>
+                                  </div>
+                                </template>
                                 <template x-if="$store.session.inputMode === 'type' && !$store.session.isReviewingPast && $store.session.state === 'question' && Array.isArray($store.session.item.typed[card.id])">
                                   <input type="text" data-typed @click.stop
                                     x-model="$store.session.item.typed[card.id][i]"
@@ -415,6 +430,21 @@
                                   <template x-if="l.syllabic">
                                     <p class="font-syllabic font-semibold mt-1 break-words" :class="wordSize(l.syllabic, true)" x-text="l.syllabic"></p>
                                   </template>
+                                  <template x-if="l.audio.length">
+                                    <div class="flex gap-2 mt-2">
+                                      <template x-for="(u, k) in l.audio" :key="card.id + '|bla|' + i + '|' + k">
+                                        <span x-data="audioButton(u)">
+                                          <button x-show="!failed" type="button" @mousedown.prevent @click.stop="play(); $el.blur()"
+                                            class="w-9 h-9 grid place-items-center rounded-full border border-ink/15 hover:border-ink/40 transition-colors"
+                                            :class="playing && 'bg-accent/15 text-accent border-accent/60'" aria-label="Écouter">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linejoin="round" d="M4 10v4h3l5 4V6L7 10H4z"/><path stroke-linecap="round" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+                                          </button>
+                                          <a x-show="failed" :href="url" target="_blank" rel="noopener" @click.stop
+                                            class="text-sm text-hint-ink underline">Ouvrir l'audio</a>
+                                        </span>
+                                      </template>
+                                    </div>
+                                  </template>
                                   <template x-if="$store.session.displayed.results[card.id] && $store.session.displayed.results[card.id].parts">
                                     <div class="mt-1 text-sm" x-data="{ get r() { return $store.session.displayed.results[card.id].parts[i] || { correct: false, closest: l.text } }, get t() { return ($store.session.displayed.typed[card.id] || [])[i] || '' } }">
                                       <p class="font-mono text-base break-words">
@@ -428,6 +458,16 @@
                                           }" x-text="part.t"></span>
                                         </template>
                                       </p>
+                                    </div>
+                                  </template>
+                                  <!-- This form's own notes, example, other columns, images -->
+                                  <template x-for="(e, k) in l.body" :key="card.id + '|lb|' + i + '|' + k">
+                                    <p class="mt-1 text-[0.95rem] leading-relaxed break-words"><span class="text-xs text-ink-muted" x-text="(e.label === 'Example' ? 'Exemple' : e.label) + ' · '"></span><span class="whitespace-pre-line" :class="e.kind === 'example' && 'italic font-heading'" x-text="e.value"></span></p>
+                                  </template>
+                                  <template x-for="(src, k) in l.images" :key="card.id + '|li|' + i + '|' + k">
+                                    <div x-data="{ broken: false }" class="mt-2">
+                                      <img x-show="!broken" :src="src" loading="lazy" alt="" @error="broken = true" class="max-h-32 rounded-lg">
+                                      <a x-show="broken" :href="src" target="_blank" rel="noopener" @click.stop class="text-sm text-hint-ink underline">Voir l'image</a>
                                     </div>
                                   </template>
                                 </div>

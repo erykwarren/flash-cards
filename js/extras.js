@@ -55,7 +55,8 @@ const CardExtras = {
       const label = String(headerRow[i] || '').trim();
       const kind = CardExtras.kindForHeader(label);
       if (kind === 'facet') {
-        cols.push({ kind, label: label.replace(/^#/, '').trim() });
+        const name = label.replace(/^#/, '').trim();
+        cols.push(name ? { kind, label: name } : null); // a bare `#` is ignored
         continue;
       }
       if (i === 2) {
@@ -80,6 +81,11 @@ const CardExtras = {
     return extras;
   },
 
+  /** The `#Type` column of `columnKinds` output (accents/case/spaces ignored), or null. */
+  typeColumn(columns) {
+    return columns.find(c => c && c.kind === 'facet' && CardExtras.normalizeHeader(c.label) === 'type') || null;
+  },
+
   /** Split a facet cell on `;`, trimmed, empties dropped. */
   splitValues(cell) {
     return String(cell || '').split(';').map(v => v.trim()).filter(Boolean);
@@ -98,8 +104,11 @@ const CardExtras = {
       } else if (col.kind === 'of') of = String(row[i] || '').trim();
       else if (col.kind === 'group') group = String(row[i] || '').trim();
     });
-    const typeKey = Object.keys(facets).find(k => CardExtras.normalizeHeader(k) === 'type');
-    const type = typeKey ? facets[typeKey][0].toLowerCase() : 'mot';
+    // An empty `#Type` cell means `mot`, also as a facet value (so the
+    // picker's "mot" includes drafts).
+    const typeCol = CardExtras.typeColumn(columns);
+    if (typeCol && !facets[typeCol.label]) facets[typeCol.label] = ['mot'];
+    const type = typeCol ? facets[typeCol.label][0].toLowerCase() : 'mot';
     return { facets, type, of, group };
   },
 
@@ -131,7 +140,9 @@ const CardExtras = {
    * images and other columns always stay on the answer side, as do the
    * structured-sheet fields: `formOf` (from `card.family`), `paradigm` and
    * `components`. A grouped card (`card.items`) also gets `lines` on both
-   * sides: column A with its gloss, and column B (with syllabics).
+   * sides: column A with its gloss, and column B (with syllabics); each line
+   * has `audio`, `body` and `images` from its item's extras, placed by the
+   * same rule (audio with column B, the rest on the answer side).
    * @returns {{front: Object, back: Object}} each {text, syllabic, gloss, audio,
    *   body, images, formOf, paradigm, components, lines}
    */
@@ -147,9 +158,19 @@ const CardExtras = {
       components: card.components || null
     };
     const items = Array.isArray(card.items) ? card.items : null;
-    const aLines = items && items.map(i => ({ text: i.question, gloss: i.gloss || null, syllabic: null }));
-    const bLines = items && items.map(i => ({ text: i.answer, gloss: null, syllabic: i.syllabic || null }));
-    if (direction === 'reverse') {
+    // Each item's own extras: audio follows column B like the card-level
+    // audio; notes, example, images and other columns stay on the answer side.
+    const parts = items && items.map(i => CardExtras.layout({ extras: i.extras || [] }));
+    const reverse = direction === 'reverse';
+    const aLines = items && items.map((i, n) => ({
+      text: i.question, gloss: i.gloss || null, syllabic: null,
+      audio: [], body: reverse ? parts[n].body : [], images: reverse ? parts[n].images : []
+    }));
+    const bLines = items && items.map((i, n) => ({
+      text: i.answer, gloss: null, syllabic: i.syllabic || null,
+      audio: parts[n].audio, body: reverse ? [] : parts[n].body, images: reverse ? [] : parts[n].images
+    }));
+    if (reverse) {
       return {
         front: { ...empty, text: card.answer, ...bSide, lines: bLines },
         back: { ...empty, text: card.question, ...rest, lines: aLines }

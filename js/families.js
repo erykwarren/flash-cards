@@ -23,6 +23,11 @@ const Families = {
     return TextMatch.searchKey(String(text || ''));
   },
 
+  /** A word row: `#Type` neither `forme` nor `phrase` (free values count). */
+  isWord(row) {
+    return row.type !== 'forme' && row.type !== 'phrase';
+  },
+
   _extra(row, kind) {
     const e = (row.extras || []).find(x => x.kind === kind);
     return e ? e.value : null;
@@ -39,11 +44,12 @@ const Families = {
       if (!byKey.has(k)) byKey.set(k, []);
       byKey.get(k).push(i);
     });
-    // Candidates with the same key: prefer a `mot` row, else the first.
+    // Candidates with the same key: prefer a word row (any type but
+    // `forme`/`phrase`, so free values like `verbe` count), else the first.
     const resolve = (ref) => {
       const hits = byKey.get(this.matchKey(ref)) || [];
       if (hits.length === 0) return -1;
-      const mot = hits.find(i => rows[i].type === 'mot');
+      const mot = hits.find(i => this.isWord(rows[i]));
       return mot !== undefined ? mot : hits[0];
     };
 
@@ -104,7 +110,9 @@ const Families = {
           question: x.question,
           answer: x.answer,
           gloss: this._extra(x, 'gloss'),
-          syllabic: this._extra(x, 'syllabic')
+          syllabic: this._extra(x, 'syllabic'),
+          // Audio, notes, example, image, other columns: shown per line.
+          extras: (x.extras || []).filter(e => e.kind !== 'gloss' && e.kind !== 'syllabic')
         }));
         cards.push(withParadigm({
           question: items.map(x => x.question).join(' / '),
@@ -121,6 +129,9 @@ const Families = {
       const card = { question: r.question, answer: r.answer, extras: r.extras, facets: r.facets, type: r.type };
       if (base !== i) {
         card.family = { base: rows[base].answer, baseMeaning: rows[base].question, gloss: this._extra(r, 'gloss') };
+      } else if (r.type === 'forme' && r.of) {
+        // Unmatched reference: shown as plain text, no meaning, no paradigm.
+        card.family = { base: r.of, baseMeaning: null, gloss: this._extra(r, 'gloss') };
       }
       if (r.type === 'phrase' && r.of) {
         card.components = r.of.split('+').map(s => s.trim()).filter(Boolean).map(text => {
