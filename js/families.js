@@ -59,18 +59,18 @@ const Families = {
       members.get(b).push(i);
     });
 
-    // Groups: rows of one family sharing a non-empty Carte (2+ rows).
+    // Groups: rows of one family with the same non-empty Carte (case and
+    // accents ignored). A single row still makes a grouped card, so its ID
+    // holds when more forms join later.
     const groups = new Map(); // `${base}\u0000${carte}` → indexes
     rows.forEach((r, i) => {
       if (!r.group) return;
-      const k = `${familyOf[i]}\u0000${r.group}`;
+      const k = `${familyOf[i]}\u0000${this.matchKey(r.group)}`;
       if (!groups.has(k)) groups.set(k, []);
       groups.get(k).push(i);
     });
     const groupOf = new Map(); // row index → its group's indexes
-    for (const idx of groups.values()) {
-      if (idx.length > 1) idx.forEach(i => groupOf.set(i, idx));
-    }
+    for (const idx of groups.values()) idx.forEach(i => groupOf.set(i, idx));
 
     const paradigms = new Map(); // base index → paradigm without highlight
     const paradigmFor = (base) => {
@@ -85,7 +85,9 @@ const Families = {
         .map(r => this.parseGloss(this._extra(r, 'gloss')))
         .filter(Boolean)
         .map(g => `${g.kase}.${g.number}`);
-      card.paradigm = { ...p, highlight };
+      const cells = {};
+      for (const k of p.cases) cells[k] = { ...p.cells[k] };
+      card.paradigm = { cases: [...p.cases], numbers: [...p.numbers], cells, highlight };
       return card;
     };
 

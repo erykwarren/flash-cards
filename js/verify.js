@@ -854,6 +854,24 @@ window.TESTS.push(function () {
   VERIFY.assertEqual('group highlight', j(g.paradigm && g.paradigm.highlight), j(['ABS.S', 'ABS.DP']));
   VERIFY.assertEqual('taanna still alone', grp.some(c => c.answer === 'taanna' && !c.items), true);
 
+  // A single Carte row still makes a grouped card; Carte keys ignore case.
+  const single = Families.buildCards([
+    row('celui-ci', 'una', { gloss: 'ABS.S', group: 'abs' }),
+    row('ceux-ci', 'ukua', { type: 'forme', of: 'una', gloss: 'ABS.DP' })
+  ]);
+  const sg = single.find(c => c.items) || {};
+  VERIFY.assertEqual('single Carte: grouped card', (sg.items || []).length, 1);
+  VERIFY.assertEqual('single Carte: idKey', j(sg.idKey), j({ question: 'una|group', answer: 'abs' }));
+  VERIFY.assertEqual('single Carte: form stays alone', single.length, 2);
+  const ci = Families.buildCards([
+    row('celui-ci', 'una', { gloss: 'ABS.S', group: 'abs' }),
+    row('ceux-ci', 'ukua', { type: 'forme', of: 'una', gloss: 'ABS.DP', group: 'ABS' })
+  ]);
+  VERIFY.assertEqual('Carte case-insensitive: one group of 2', ci.length === 1 && (ci[0].items || []).length, 2);
+  VERIFY.assertEqual('Carte case-insensitive: idKey uses first value', j(ci[0] && ci[0].idKey), j({ question: 'una|group', answer: 'abs' }));
+  VERIFY.assert('paradigm cells not shared between siblings',
+    una.paradigm && ukua.paradigm && una.paradigm.cells.ABS !== ukua.paradigm.cells.ABS);
+
   // Phrase components.
   const ph = Families.buildCards([
     row('celui-là', 'taanna'),
