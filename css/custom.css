@@ -61,7 +61,9 @@ h1, h2, h3 {
 
 .card-face {
   grid-area: 1 / 1;
-  min-height: 15rem;
+  /* One steady size for most cards (about half the screen); only unusually
+     long answers make a card grow beyond it. */
+  min-height: clamp(18rem, 50vh, 28rem);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   display: flex;
@@ -93,7 +95,7 @@ h1, h2, h3 {
 }
 
 .card-pair .card-face {
-  min-height: 9rem;
+  min-height: clamp(10rem, 24vh, 14rem);
   padding: 1.25rem 1rem;
 }
 
