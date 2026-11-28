@@ -1,25 +1,25 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Flashcards - Learn smarter with spaced repetition">
-  <meta name="theme-color" content="#1a1a2e">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Flashcards — apprendre par répétition espacée">
+  <meta name="theme-color" content="#0f1a24">
   <meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="pragma" content="no-cache">
-  
+
   <title>Flashcards</title>
-  
+
   <!-- PWA Manifest -->
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link rel="apple-touch-icon" href="assets/icon.svg">
-  
+
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Outfit:wght@500;600;700&family=Noto+Sans+Canadian+Aboriginal:wght@400;600&display=swap" rel="stylesheet">
-  
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Literata:opsz,wght@7..72,500;7..72,600&family=Noto+Sans+Canadian+Aboriginal:wght@400;600&display=swap" rel="stylesheet">
+
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -27,434 +27,448 @@
       theme: {
         extend: {
           colors: {
-            bg: '#1a1a2e',
-            surface: '#16213e',
-            'surface-hover': '#1f2b47',
-            accent: '#00d4ff',
-            success: '#00ff9d',
-            error: '#ff6b6b',
-            'text-primary': '#e8e8e8',
-            'text-muted': '#8b8b9e',
-            border: '#2a2a4a',
+            bg: '#0f1a24',
+            surface: '#172430',
+            'surface-hover': '#1f303e',
+            accent: '#e2b84b',
+            success: '#7cc29a',
+            error: '#e0657f',
+            'text-primary': '#e4eaec',
+            'text-muted': '#8ea0ad',
+            border: '#2a3c4b',
+            // On the snow-white card faces
+            snow: '#eef2f1',
+            ink: '#15212b',
+            'ink-muted': '#5d6c77',
+            'ok-ink': '#2c7a52',
+            'bad-ink': '#b3304f',
+            'hint-ink': '#1e5f8a',
           },
           fontFamily: {
-            sans: ['IBM Plex Sans', 'system-ui', 'sans-serif'],
-            heading: ['Outfit', 'system-ui', 'sans-serif'],
+            sans: ['Instrument Sans', 'system-ui', 'sans-serif'],
+            heading: ['Literata', 'Georgia', 'serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
           }
         }
       }
     }
   </script>
-  
+
   <!-- Custom CSS -->
   <link rel="stylesheet" href="css/custom.css">
-  
+
   <!-- Alpine.js -->
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-  
-  <!-- Google Identity Services -->
 </head>
 <body class="bg-bg text-text-primary bg-pattern min-h-screen">
-  
-  <!-- App Container -->
+
   <div x-data class="min-h-screen flex flex-col">
-    
-    <!-- Toast Notifications -->
-    <div class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-full max-w-md px-4">
-      <!-- Error Toast -->
-      <div 
-        x-show="$store.app.error" 
+
+    <!-- Toasts -->
+    <div class="fixed top-3 left-1/2 -translate-x-1/2 z-[60] w-full max-w-md px-4 pointer-events-none">
+      <div
+        x-show="$store.app.error"
         x-transition
-        class="toast bg-error/20 border border-error text-error px-4 py-3 rounded-lg mb-2 flex items-center gap-3"
+        class="toast pointer-events-auto bg-surface border border-error/60 text-text-primary px-4 py-3 rounded-xl mb-2 flex items-start gap-3 shadow-lg"
+        role="alert"
       >
-        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-        </svg>
+        <span class="mt-1.5 w-2 h-2 rounded-full bg-error shrink-0"></span>
         <span x-text="$store.app.error"></span>
       </div>
-      
-      <!-- Success Toast -->
-      <div 
-        x-show="$store.app.success" 
+      <div
+        x-show="$store.app.success"
         x-transition
-        class="toast bg-success/20 border border-success text-success px-4 py-3 rounded-lg flex items-center gap-3"
+        class="toast pointer-events-auto bg-surface border border-success/60 text-text-primary px-4 py-3 rounded-xl flex items-start gap-3 shadow-lg"
+        role="status"
       >
-        <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-        </svg>
+        <span class="mt-1.5 w-2 h-2 rounded-full bg-success shrink-0"></span>
         <span x-text="$store.app.success"></span>
       </div>
     </div>
 
-    <!-- Loading Overlay -->
-    <div 
-      x-show="$store.app.isLoading" 
-      x-transition
+    <!-- Loading -->
+    <div
+      x-show="$store.app.isLoading"
+      x-transition.opacity
       class="fixed inset-0 bg-bg/80 backdrop-blur-sm z-40 flex items-center justify-center"
     >
       <div class="text-center">
-        <svg class="spinner w-12 h-12 text-accent mx-auto mb-4" fill="none" viewBox="0 0 24 24">
-          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
-          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/>
+        <svg class="spinner w-10 h-10 text-accent mx-auto mb-3" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-20" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"/>
+          <path d="M22 12a10 10 0 0 0-10-10" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
         </svg>
-        <p class="text-text-muted">Loading...</p>
+        <p class="text-text-muted">Chargement…</p>
       </div>
     </div>
 
     <!-- Header -->
-    <header class="bg-surface/50 backdrop-blur-sm border-b border-border sticky top-0 z-30">
-      <div class="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
-        <!-- Logo -->
-        <button @click="$store.app.navigate('home')" class="flex items-center gap-2 hover:opacity-80 transition">
-          <svg class="w-8 h-8 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
+    <header class="sticky top-0 z-30 bg-bg/85 backdrop-blur-md border-b border-border/60">
+      <div class="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between">
+        <button @click="$store.app.navigate('home')" class="flex items-center gap-2.5 rounded-lg -ml-1 px-1 py-1">
+          <svg class="w-7 h-7" viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="7" y="4" width="20" height="14" rx="2.5" fill="#2a3c4b" transform="rotate(-8 17 11)"/>
+            <rect x="4" y="11" width="22" height="16" rx="2.5" fill="#eef2f1"/>
+            <line x1="7" y1="16" x2="23" y2="16" stroke="#d9737a" stroke-width="1.5"/>
           </svg>
-          <span class="font-heading text-xl font-bold">Flashcards</span>
+          <span class="font-heading text-lg font-semibold tracking-tight">Flashcards</span>
         </button>
-        
-        <!-- Nav -->
-        <nav class="flex items-center gap-2">
+
+        <nav class="flex items-center gap-1">
           <template x-if="$store.app.currentDeck">
-            <button 
+            <button
               @click="$store.stats.loadDeckStats($store.app.currentDeck.id); $store.app.navigate('stats')"
-              class="p-2 rounded-lg hover:bg-surface transition"
-              title="Statistics"
+              class="p-2 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface transition"
+              :class="$store.app.currentView === 'stats' && 'text-text-primary bg-surface'"
+              title="Statistiques" aria-label="Statistiques"
             >
-              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                <path stroke-linecap="round" d="M5 20V12M12 20V5M19 20v-9"/>
               </svg>
             </button>
           </template>
-          
-          <button 
+          <button
             @click="$store.settings.load(); $store.app.navigate('settings')"
-            class="p-2 rounded-lg hover:bg-surface transition"
-            title="Settings"
+            class="p-2 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface transition"
+            :class="$store.app.currentView === 'settings' && 'text-text-primary bg-surface'"
+            title="Réglages" aria-label="Réglages"
           >
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+              <path stroke-linecap="round" d="M4 7h10M18 7h2M4 17h4M12 17h8"/>
+              <circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>
             </svg>
           </button>
         </nav>
       </div>
     </header>
 
-    <!-- Main Content -->
-    <main class="flex-1 max-w-4xl mx-auto w-full px-4 py-8">
-      
+    <main class="flex-1 max-w-3xl mx-auto w-full px-4 py-6 sm:py-10">
+
       <!-- HOME VIEW -->
       <template x-if="$store.app.currentView === 'home'">
-        <div class="space-y-8">
-          
-          <!-- Welcome / Current Deck -->
-          <div class="text-center py-8">
-            <template x-if="$store.app.currentDeck">
-              <div>
-                <h1 class="font-heading text-3xl font-bold mb-2" x-text="$store.app.currentDeck.name"></h1>
-                <p class="text-text-muted">
-                  <span x-text="CardStorage.getByDeck($store.app.currentDeck.id).length"></span> cards
-                  <template x-if="$store.app.currentDeck.lastSyncedAt">
-                    <span>
-                      &bull; Last synced <span x-text="new Date($store.app.currentDeck.lastSyncedAt).toLocaleDateString()"></span>
-                    </span>
-                  </template>
-                </p>
+        <div class="space-y-10">
+
+          <!-- Current deck -->
+          <template x-if="$store.app.currentDeck">
+            <section class="pt-2 sm:pt-6" x-data="{ get d() { return $store.app.deckDue[$store.app.currentDeck.id] } }">
+              <p class="text-sm text-text-muted">
+                <span x-text="CardStorage.getByDeck($store.app.currentDeck.id).length"></span> cartes
+                <template x-if="$store.app.currentDeck.lastSyncedAt">
+                  <span>, synchronisé le <span x-text="new Date($store.app.currentDeck.lastSyncedAt).toLocaleDateString('fr')"></span></span>
+                </template>
+              </p>
+              <h1 class="font-heading text-4xl sm:text-5xl font-semibold leading-tight mt-1 break-words" x-text="$store.app.currentDeck.name"></h1>
+
+              <template x-if="d">
+                <dl class="mt-6 grid grid-cols-3 max-w-md border-y border-border/70 divide-x divide-border/70">
+                  <div class="py-3 pr-3">
+                    <dt class="text-xs text-text-muted">À revoir A → B</dt>
+                    <dd class="font-heading text-2xl font-semibold text-accent mt-0.5" x-text="d.forward.due"></dd>
+                  </div>
+                  <div class="py-3 px-3">
+                    <dt class="text-xs text-text-muted">À revoir B → A</dt>
+                    <dd class="font-heading text-2xl font-semibold text-accent mt-0.5" x-text="d.reverse.due"></dd>
+                  </div>
+                  <div class="py-3 pl-3">
+                    <dt class="text-xs text-text-muted">Jamais vues</dt>
+                    <dd class="font-heading text-2xl font-semibold mt-0.5" x-text="d.forward.fresh"></dd>
+                  </div>
+                </dl>
+              </template>
+
+              <div class="mt-7 flex flex-col sm:flex-row gap-3">
+                <template x-if="CardStorage.getByDeck($store.app.currentDeck.id).length > 0">
+                  <button
+                    @click="$store.app.startStudy($store.app.currentDeck.id)"
+                    class="btn btn-accent px-7 py-4 rounded-xl font-semibold text-lg flex items-center justify-center gap-3"
+                  >
+                    <svg class="w-5 h-5" viewBox="0 0 20 20" fill="currentColor"><path d="M6 4.5v11a.75.75 0 0 0 1.14.64l9-5.5a.75.75 0 0 0 0-1.28l-9-5.5A.75.75 0 0 0 6 4.5z"/></svg>
+                    Commencer une session
+                  </button>
+                </template>
                 <template x-if="$store.app.currentDeck.csvUrl">
                   <button
                     @click="SyncService.syncDeck($store.app.currentDeck.id).then(r => r.success ? $store.app.showSuccess(r.message) : $store.app.showError(r.message))"
-                    class="mt-2 text-sm text-accent hover:underline inline-flex items-center gap-1"
+                    class="btn surface px-5 py-4 rounded-xl text-text-muted hover:text-text-primary flex items-center justify-center gap-2"
                   >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M20 11a8 8 0 0 0-14.9-3M4 5v4h4M4 13a8 8 0 0 0 14.9 3M20 19v-4h-4"/>
                     </svg>
-                    Refresh
+                    Synchroniser
                   </button>
                 </template>
               </div>
-            </template>
-            
-            <template x-if="!$store.app.currentDeck">
-              <div>
-                <h1 class="font-heading text-3xl font-bold mb-2">Welcome to Flashcards</h1>
-                <p class="text-text-muted">Add a deck from a public Google Sheet to get started</p>
-              </div>
-            </template>
-          </div>
-          
-          <!-- Action Buttons -->
-          <div class="flex flex-col sm:flex-row gap-4 justify-center">
-            <template x-if="$store.app.currentDeck && CardStorage.getByDeck($store.app.currentDeck.id).length > 0">
-              <button 
-                @click="$store.app.startStudy($store.app.currentDeck.id)"
-                class="btn btn-accent px-8 py-4 rounded-xl font-heading font-semibold text-lg flex items-center justify-center gap-3 glow-accent"
-              >
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                </svg>
-                Start Study Session
-              </button>
-            </template>
-            
-            <button
-              @click="$store.app.navigate('add-deck')"
-              class="btn surface px-8 py-4 rounded-xl font-heading font-semibold text-lg flex items-center justify-center gap-3 hover:border-accent"
-            >
-              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
-              </svg>
-              <span>Add Deck</span>
-            </button>
-          </div>
-          
-          <!-- Decks List -->
+            </section>
+          </template>
+
+          <!-- No deck yet -->
+          <template x-if="!$store.app.currentDeck">
+            <section class="pt-6 sm:pt-12 max-w-md">
+              <h1 class="font-heading text-4xl font-semibold leading-tight">Ton premier paquet</h1>
+              <p class="text-text-muted mt-3 leading-relaxed">Colle le lien d'une feuille Google Sheets publique&nbsp;: chaque ligne devient une carte, chaque onglet une catégorie.</p>
+              <button
+                @click="$store.app.navigate('add-deck')"
+                class="btn btn-accent mt-7 px-7 py-4 rounded-xl font-semibold text-lg w-full sm:w-auto"
+              >Ajouter un paquet</button>
+            </section>
+          </template>
+
+          <!-- Decks -->
           <template x-if="$store.app.decks.length > 0">
-            <div class="space-y-4">
-              <h2 class="font-heading text-xl font-semibold">Your Decks</h2>
-              <div class="grid gap-4 sm:grid-cols-2">
+            <section class="space-y-3">
+              <div class="flex items-baseline justify-between">
+                <h2 class="font-heading text-xl font-semibold">Tes paquets</h2>
+                <button @click="$store.app.navigate('add-deck')" class="text-sm text-accent hover:underline">Ajouter</button>
+              </div>
+              <div class="rounded-xl border border-border overflow-hidden divide-y divide-border">
                 <template x-for="deck in $store.app.decks" :key="deck.id">
-                  <div 
-                    class="deck-card surface rounded-xl p-5 cursor-pointer transition"
-                    :class="{ 'border-accent': $store.app.currentDeck?.id === deck.id }"
+                  <div
+                    class="flex items-center gap-3 pl-4 pr-2 py-3 cursor-pointer transition bg-surface/60 hover:bg-surface-hover"
+                    :class="$store.app.currentDeck?.id === deck.id && 'bg-surface'"
                     @click="$store.app.selectDeck(deck.id)"
                   >
-                    <div class="flex items-start justify-between gap-4">
-                      <div class="flex-1 min-w-0">
-                        <h3 class="font-heading font-semibold truncate" x-text="deck.name"></h3>
-                        <p class="text-sm text-text-muted mt-1">
-                          <span x-text="CardStorage.getByDeck(deck.id).length"></span> cards
-                        </p>
-                        <template x-if="$store.app.deckDue[deck.id]">
-                          <p class="text-xs mt-1" x-data="{ get d() { return $store.app.deckDue[deck.id] } }">
-                            <span class="text-text-muted">À revoir :</span>
-                            <span class="text-accent" x-text="'→ ' + d.forward.due"></span>
-                            <span class="text-text-muted">·</span>
-                            <span class="text-accent" x-text="'← ' + d.reverse.due"></span>
-                            <span class="text-text-muted" x-text="'· ' + d.forward.fresh + ' nouvelles'"></span>
-                          </p>
-                        </template>
-                      </div>
-                      <div class="flex items-start gap-1">
-                        <button
-                          @click.stop="$store.app.renameDeck(deck.id)"
-                          class="p-2 text-text-muted hover:text-accent transition rounded"
-                          title="Rename deck"
-                        >
-                          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
-                          </svg>
-                        </button>
-                        <button
-                          @click.stop="if(confirm('Delete this deck?')) $store.app.deleteDeck(deck.id)"
-                          class="p-2 text-text-muted hover:text-error transition rounded"
-                          title="Delete deck"
-                        >
-                          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-                          </svg>
-                        </button>
-                      </div>
+                    <span class="w-1 self-stretch rounded-full"
+                      :class="$store.app.currentDeck?.id === deck.id ? 'bg-accent' : 'bg-transparent'"></span>
+                    <div class="flex-1 min-w-0">
+                      <p class="font-medium truncate" x-text="deck.name"></p>
+                      <p class="text-sm text-text-muted mt-0.5"
+                        x-text="CardStorage.getByDeck(deck.id).length + ' cartes' + ($store.app.deckDue[deck.id] ? ', ' + ($store.app.deckDue[deck.id].forward.due + $store.app.deckDue[deck.id].reverse.due) + ' à revoir' : '')"></p>
                     </div>
+                    <button
+                      @click.stop="$store.app.renameDeck(deck.id)"
+                      class="p-2.5 text-text-muted hover:text-text-primary transition rounded-lg"
+                      title="Renommer" aria-label="Renommer le paquet"
+                    >
+                      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>
+                      </svg>
+                    </button>
+                    <button
+                      @click.stop="if(confirm('Supprimer ce paquet ? Ses cartes seront archivées.')) $store.app.deleteDeck(deck.id)"
+                      class="p-2.5 text-text-muted hover:text-error transition rounded-lg"
+                      title="Supprimer" aria-label="Supprimer le paquet"
+                    >
+                      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>
+                      </svg>
+                    </button>
                   </div>
                 </template>
               </div>
-            </div>
+            </section>
           </template>
-          
-          <!-- Quick Stats -->
+
+          <!-- Quick stats -->
           <template x-if="$store.app.currentDeck">
-            <div 
-              x-data="{ stats: ReviewStorage.getDeckStats($store.app.currentDeck.id) }"
-              class="grid grid-cols-2 sm:grid-cols-4 gap-4"
-            >
-              <div class="stat-card rounded-xl p-4 text-center">
-                <p class="text-2xl font-heading font-bold text-accent" x-text="stats.totalCards"></p>
-                <p class="text-sm text-text-muted">Total Cards</p>
-              </div>
-              <div class="stat-card rounded-xl p-4 text-center">
-                <p class="text-2xl font-heading font-bold text-accent" x-text="stats.totalReviews"></p>
-                <p class="text-sm text-text-muted">Reviews</p>
-              </div>
-              <div class="stat-card rounded-xl p-4 text-center">
-                <p class="text-2xl font-heading font-bold text-success" x-text="stats.correctRate + '%'"></p>
-                <p class="text-sm text-text-muted">Success Rate</p>
-              </div>
-              <div class="stat-card rounded-xl p-4 text-center">
-                <p class="text-2xl font-heading font-bold text-accent" x-text="(stats.avgDurationMs / 1000).toFixed(1) + 's'"></p>
-                <p class="text-sm text-text-muted">Avg Time</p>
-              </div>
-            </div>
+            <section x-data="{ stats: ReviewStorage.getDeckStats($store.app.currentDeck.id) }">
+              <p class="text-sm text-text-muted leading-relaxed">
+                Depuis le début&nbsp;:
+                <span class="text-text-primary font-medium" x-text="stats.totalReviews"></span> révisions,
+                <span class="text-success font-medium" x-text="stats.correctRate + ' %'"></span> de réussite,
+                <span class="text-text-primary font-medium" x-text="(stats.avgDurationMs / 1000).toFixed(1).replace('.', ',') + ' s'"></span> par carte en moyenne.
+              </p>
+            </section>
           </template>
-          
+
         </div>
       </template>
 
       <!-- SESSION VIEW -->
       <template x-if="$store.app.currentView === 'session' && $store.session.item">
         <div
-          class="flex flex-col items-center justify-center min-h-[70vh]"
+          class="flex flex-col items-center"
           @keydown.window="$store.session.onKey($event)"
         >
 
-          <!-- Session header: back, live score, direction -->
-          <div class="w-full max-w-md mb-6 flex items-center justify-between gap-2 text-sm">
+          <!-- Session header: back, live score, mode -->
+          <div class="w-full mb-5 flex items-center justify-between gap-2 text-sm"
+            :class="$store.session.isPair ? 'max-w-2xl' : 'max-w-md'">
             <button
               @click="$store.session.back()"
               :disabled="!$store.session.canGoBack()"
-              class="px-3 py-1.5 rounded-lg surface text-text-muted hover:text-text-primary disabled:opacity-30 disabled:pointer-events-none"
-              aria-label="Carte précédente"
-            >←<span class="hidden sm:inline"> Précédente</span></button>
-            <p class="font-mono whitespace-nowrap" aria-live="polite">
-              <span class="text-success" x-text="'✓ ' + $store.session.correctCount"></span>
-              <span class="text-text-muted"> · </span>
-              <span class="text-error" x-text="'✗ ' + $store.session.incorrectCount"></span>
-              <span class="text-text-muted"> · </span>
-              <span x-text="$store.session.rate + ' %'"></span>
+              class="w-10 h-10 grid place-items-center rounded-full surface text-text-muted hover:text-text-primary disabled:opacity-30 disabled:pointer-events-none"
+              aria-label="Carte précédente" title="Carte précédente"
+            >
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 18l-6-6 6-6"/></svg>
+            </button>
+            <p class="flex items-center gap-3 tabular-nums" aria-live="polite">
+              <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-success"></span><span x-text="$store.session.correctCount"></span></span>
+              <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-error"></span><span x-text="$store.session.incorrectCount"></span></span>
+              <span class="text-text-muted" x-text="$store.session.rate + ' %'"></span>
             </p>
-            <span class="text-xs text-text-muted text-right leading-tight"
-              x-text="($store.session.direction === 'reverse' ? 'Inversé' : 'Normal') + ($store.session.inputMode === 'type' ? ' · ⌨' : '') + ($store.session.cardIds ? ' · ratés' : '')"></span>
+            <span class="text-xs text-text-muted text-right leading-tight max-w-[7rem]"
+              x-text="($store.session.direction === 'reverse' ? 'B → A' : 'A → B') + ($store.session.inputMode === 'type' ? ', tapé' : '') + ($store.session.cardIds ? ', ratés' : '')"></span>
           </div>
 
           <template x-if="$store.session.isReviewingPast">
-            <div class="w-full max-w-md mb-4 flex items-center justify-between gap-3 rounded-lg border border-accent/50 px-3 py-2 text-sm">
-              <span class="text-text-muted">Carte précédente — tu peux changer la note.</span>
-              <button @click="$store.session.forward()" class="text-accent font-semibold whitespace-nowrap">Reprendre →</button>
+            <div class="w-full mb-4 flex items-center justify-between gap-3 rounded-xl border border-accent/50 bg-accent/10 px-4 py-2.5 text-sm"
+              :class="$store.session.isPair ? 'max-w-2xl' : 'max-w-md'">
+              <span>Carte précédente&nbsp;: tu peux changer la note.</span>
+              <button @click="$store.session.forward()" class="text-accent font-semibold whitespace-nowrap">Reprendre</button>
             </div>
           </template>
 
           <!-- Card(s) -->
           <div class="w-full" :class="$store.session.isPair ? 'max-w-2xl card-pair' : 'max-w-md'">
-            <div class="grid gap-3" :class="$store.session.isPair ? 'grid-cols-2' : 'grid-cols-1'">
+            <div class="grid gap-5" :class="$store.session.isPair ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'">
               <template x-for="card in $store.session.displayed.cards" :key="String($store.session.viewIndex) + '|' + card.id">
-                <div class="min-w-0">
+                <div class="min-w-0 flex flex-col" x-data="{ get faces() { return CardExtras.faces(card, $store.session.direction) } }">
                   <div
-                    class="card-container w-full cursor-pointer mb-4"
-                    :class="$store.session.isPair ? 'aspect-[3/4]' : 'aspect-[3/2]'"
+                    class="card-container flex-1 w-full cursor-pointer mb-3"
                     @click="$store.session.flip()"
                   >
                     <div class="card w-full h-full" :class="{ 'flipped': $store.session.showAnswer }">
-                      <template x-for="side in ['front', 'back']" :key="side">
-                        <div class="card-face" :class="side">
-                          <div class="text-center" x-data="{ get f() { return CardExtras.faces(card, $store.session.direction)[side] } }">
-                            <p class="text-xs text-text-muted mb-3 uppercase tracking-wider" x-text="side === 'front' ? 'Question' : 'Réponse'"></p>
-                            <p class="font-heading font-semibold whitespace-pre-line break-words"
-                              :class="$store.session.isPair ? 'text-xl' : 'text-2xl'" x-text="f.text"></p>
-                            <template x-for="s in f.syllabic">
-                              <p class="font-semibold font-syllabic mt-2" :class="$store.session.isPair ? 'text-xl' : 'text-2xl'" x-text="s"></p>
-                            </template>
-                            <template x-for="g in f.gloss">
-                              <p class="text-sm font-mono text-text-muted mt-1" x-text="g"></p>
-                            </template>
-                            <template x-if="f.audio.length">
-                              <div class="flex justify-center gap-2 mt-3">
-                                <template x-for="(u, i) in f.audio" :key="card.id + '|' + side + '|' + i">
-                                  <span x-data="audioButton(u)">
-                                    <button x-show="!failed" type="button" @mousedown.prevent @click.stop="play(); $el.blur()"
-                                      class="px-3 py-1 rounded-full border border-border/50 text-lg hover:border-accent transition-colors"
-                                      :class="playing && 'border-accent text-accent'" aria-label="Play pronunciation">🔊</button>
-                                    <a x-show="failed" :href="url" target="_blank" rel="noopener" @click.stop
-                                      class="text-sm text-accent underline">🔊 open link</a>
-                                  </span>
-                                </template>
-                              </div>
-                            </template>
 
-                            <!-- Typed answer input (question side, type mode) -->
-                            <template x-if="side === 'front' && $store.session.inputMode === 'type' && !$store.session.isReviewingPast && $store.session.state === 'question'">
-                              <form class="mt-4" @submit.prevent="$store.session.typedEnter($el.querySelector('input'))" @click.stop>
-                                <input type="text" data-typed
-                                  x-model="$store.session.item.typed[card.id]"
-                                  @input="$store.session.noteKey()"
-                                  x-init="if ($store.session.item.cards[0].id === card.id) $nextTick(() => $el.focus())"
-                                  autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" :enterkeyhint="$store.session.item.cards.length > 1 ? 'next' : 'done'"
-                                  placeholder="Ta réponse…"
-                                  class="w-full px-3 py-2 bg-bg border border-border rounded-lg focus:border-accent focus:outline-none text-center">
-                              </form>
+                      <!-- Front -->
+                      <div class="card-face front" x-data="{ get f() { return faces.front } }">
+                        <p class="word whitespace-pre-line break-words"
+                          :class="wordSize(f.text, $store.session.isPair)" x-text="f.text"></p>
+                        <template x-for="s in f.syllabic">
+                          <p class="font-syllabic font-semibold mt-2 whitespace-pre-line break-words" :class="wordSize(s, $store.session.isPair)" x-text="s"></p>
+                        </template>
+                        <template x-for="g in f.gloss">
+                          <p class="text-sm font-mono text-ink-muted mt-1 break-words" x-text="g"></p>
+                        </template>
+                        <template x-if="f.audio.length">
+                          <div class="flex justify-center gap-2 mt-3">
+                            <template x-for="(u, i) in f.audio" :key="card.id + '|front|' + i">
+                              <span x-data="audioButton(u)">
+                                <button x-show="!failed" type="button" @mousedown.prevent @click.stop="play(); $el.blur()"
+                                  class="w-10 h-10 grid place-items-center rounded-full border border-ink/15 hover:border-ink/40 transition-colors"
+                                  :class="playing && 'bg-ink text-snow border-ink'" aria-label="Écouter">
+                                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linejoin="round" d="M4 10v4h3l5 4V6L7 10H4z"/><path stroke-linecap="round" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+                                </button>
+                                <a x-show="failed" :href="url" target="_blank" rel="noopener" @click.stop
+                                  class="text-sm text-hint-ink underline">Ouvrir l'audio</a>
+                              </span>
                             </template>
-                            <template x-if="side === 'front' && $store.session.inputMode === 'flip'">
-                              <p class="text-xs text-text-muted mt-5">Touche pour voir la réponse</p>
-                            </template>
+                          </div>
+                        </template>
 
-                            <!-- Typed answer result (answer side) -->
-                            <template x-if="side === 'back' && $store.session.displayed.results[card.id]">
-                              <div class="mt-4 text-sm" x-data="{ get r() { return $store.session.displayed.results[card.id] }, get t() { return $store.session.displayed.typed[card.id] || '' } }">
-                                <p class="text-xs text-text-muted uppercase tracking-wider mb-1">Ta réponse</p>
-                                <p class="font-mono break-words">
-                                  <template x-if="!t"><span class="text-text-muted italic">(vide)</span></template>
-                                  <template x-for="(part, i) in (r.correct ? [{ t, kind: 'same' }] : TextMatch.diff(t, r.closest))" :key="i">
-                                    <span :class="{
-                                      'text-success': r.correct,
-                                      'text-error line-through': part.kind === 'extra',
-                                      'text-accent underline': part.kind === 'missing'
-                                    }" x-text="part.t"></span>
-                                  </template>
-                                </p>
-                              </div>
-                            </template>
+                        <!-- Typed answer input (type mode) -->
+                        <template x-if="$store.session.inputMode === 'type' && !$store.session.isReviewingPast && $store.session.state === 'question'">
+                          <form class="mt-6" @submit.prevent="$store.session.typedEnter($el.querySelector('input'))" @click.stop>
+                            <input type="text" data-typed
+                              x-model="$store.session.item.typed[card.id]"
+                              @input="$store.session.noteKey()"
+                              x-init="if ($store.session.item.cards[0].id === card.id) $nextTick(() => $el.focus())"
+                              autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" :enterkeyhint="$store.session.item.cards.length > 1 ? 'next' : 'done'"
+                              placeholder="Ta réponse…"
+                              class="w-full px-4 py-3 bg-white border border-ink/20 rounded-xl text-ink text-lg placeholder:text-ink-muted/70 focus:border-ink focus:outline-none text-center">
+                          </form>
+                        </template>
+                        <template x-if="$store.session.inputMode === 'flip'">
+                          <p class="text-sm text-ink-muted mt-6">Touche la carte pour la retourner</p>
+                        </template>
+                      </div>
 
-                            <template x-if="side === 'back' && (f.body.length || f.images.length)">
-                              <div class="mt-5 pt-3 border-t border-border/50 space-y-3 text-left">
-                                <template x-for="e in f.body">
-                                  <div>
-                                    <p class="text-xs text-text-muted mb-1 uppercase tracking-wider" x-text="e.label"></p>
-                                    <p class="text-base text-text-primary/80 whitespace-pre-line" :class="e.kind === 'example' && 'italic'" x-text="e.value"></p>
-                                  </div>
-                                </template>
-                                <template x-for="src in f.images">
-                                  <div x-data="{ broken: false }" class="text-center">
-                                    <img x-show="!broken" :src="src" loading="lazy" alt="" @error="broken = true" class="max-h-40 mx-auto rounded">
-                                    <a x-show="broken" :href="src" target="_blank" rel="noopener" @click.stop class="text-sm text-accent underline">image link</a>
-                                  </div>
-                                </template>
-                              </div>
-                            </template>
-
-                            <!-- Personal mnemonic (answer side) -->
-                            <template x-if="side === 'back'">
-                              <div class="mt-4 text-left" x-data="mnemonic(card)" @click.stop>
-                                <template x-if="!editing && text">
-                                  <button type="button" @click="edit()" class="w-full text-left rounded-lg bg-accent/10 px-3 py-2 text-sm">
-                                    <span>💡 </span><span class="whitespace-pre-line" x-text="text"></span>
+                      <!-- Back: a dictionary entry -->
+                      <div class="card-face back" x-data="{ get f() { return faces.back } }">
+                        <div class="entry-head">
+                          <p class="text-sm text-ink-muted mb-1 break-words line-clamp-2" x-text="faces.front.text"></p>
+                          <p class="word whitespace-pre-line break-words"
+                            :class="wordSize(f.text, $store.session.isPair)" x-text="f.text"></p>
+                          <template x-for="s in f.syllabic">
+                            <p class="font-syllabic font-semibold mt-2 whitespace-pre-line break-words" :class="wordSize(s, $store.session.isPair)" x-text="s"></p>
+                          </template>
+                          <template x-for="g in f.gloss">
+                            <p class="text-sm font-mono text-ink-muted mt-1 break-words" x-text="g"></p>
+                          </template>
+                          <template x-if="f.audio.length">
+                            <div class="flex gap-2 mt-3">
+                              <template x-for="(u, i) in f.audio" :key="card.id + '|back|' + i">
+                                <span x-data="audioButton(u)">
+                                  <button x-show="!failed" type="button" @mousedown.prevent @click.stop="play(); $el.blur()"
+                                    class="w-10 h-10 grid place-items-center rounded-full border border-ink/15 hover:border-ink/40 transition-colors"
+                                    :class="playing && 'bg-ink text-snow border-ink'" aria-label="Écouter">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linejoin="round" d="M4 10v4h3l5 4V6L7 10H4z"/><path stroke-linecap="round" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>
                                   </button>
-                                </template>
-                                <template x-if="!editing && !text">
-                                  <button type="button" @click="edit()" class="text-xs text-text-muted hover:text-accent">💡 Ajouter un truc</button>
-                                </template>
-                                <template x-if="editing">
-                                  <div class="space-y-2">
-                                    <textarea x-model="draft" rows="2" x-init="$nextTick(() => $el.focus())"
-                                      @keydown.enter.prevent="if (!$event.shiftKey) save()"
-                                      @keydown.escape.prevent.stop="cancel()"
-                                      placeholder="Ton truc mnémotechnique…"
-                                      class="w-full px-3 py-2 bg-bg border border-border rounded-lg focus:border-accent focus:outline-none text-sm"></textarea>
-                                    <div class="flex gap-2 justify-end text-sm">
-                                      <button type="button" @click="cancel()" class="px-3 py-1 text-text-muted">Annuler</button>
-                                      <button type="button" @click="save()" class="px-3 py-1 rounded-lg btn-accent font-semibold">Enregistrer</button>
-                                    </div>
-                                  </div>
-                                </template>
+                                  <a x-show="failed" :href="url" target="_blank" rel="noopener" @click.stop
+                                    class="text-sm text-hint-ink underline">Ouvrir l'audio</a>
+                                </span>
+                              </template>
+                            </div>
+                          </template>
+                        </div>
+
+                        <!-- Typed answer result -->
+                        <template x-if="$store.session.displayed.results[card.id]">
+                          <div class="mt-3 text-sm" x-data="{ get r() { return $store.session.displayed.results[card.id] }, get t() { return $store.session.displayed.typed[card.id] || '' } }">
+                            <p class="text-xs text-ink-muted mb-0.5">Ta réponse</p>
+                            <p class="font-mono text-base break-words">
+                              <template x-if="!t"><span class="text-ink-muted italic">(vide)</span></template>
+                              <template x-for="(part, i) in (r.correct ? [{ t, kind: 'same' }] : TextMatch.diff(t, r.closest))" :key="i">
+                                <span :class="{
+                                  'text-ok-ink': r.correct,
+                                  'text-bad-ink line-through': part.kind === 'extra',
+                                  'text-hint-ink underline decoration-2': part.kind === 'missing'
+                                }" x-text="part.t"></span>
+                              </template>
+                            </p>
+                          </div>
+                        </template>
+
+                        <template x-if="f.body.length || f.images.length">
+                          <div class="mt-3 space-y-3">
+                            <template x-for="e in f.body">
+                              <div>
+                                <p class="text-xs text-ink-muted mb-0.5" x-text="e.label === 'Example' ? 'Exemple' : e.label"></p>
+                                <p class="text-[0.95rem] leading-relaxed whitespace-pre-line break-words" :class="e.kind === 'example' && 'italic font-heading'" x-text="e.value"></p>
+                              </div>
+                            </template>
+                            <template x-for="src in f.images">
+                              <div x-data="{ broken: false }" class="text-center">
+                                <img x-show="!broken" :src="src" loading="lazy" alt="" @error="broken = true" class="max-h-40 mx-auto rounded-lg">
+                                <a x-show="broken" :href="src" target="_blank" rel="noopener" @click.stop class="text-sm text-hint-ink underline">Voir l'image</a>
                               </div>
                             </template>
                           </div>
+                        </template>
+
+                        <!-- Personal mnemonic -->
+                        <div class="mt-auto pt-4" x-data="mnemonic(card)" @click.stop>
+                          <template x-if="!editing && text">
+                            <button type="button" @click="edit()" class="w-full text-left rounded-lg bg-[#f6e7bd] px-3 py-2 text-sm leading-relaxed">
+                              <span class="whitespace-pre-line break-words" x-text="text"></span>
+                            </button>
+                          </template>
+                          <template x-if="!editing && !text">
+                            <button type="button" @click="edit()" class="text-sm text-ink-muted hover:text-ink py-1">+ Ajouter un truc mnémotechnique</button>
+                          </template>
+                          <template x-if="editing">
+                            <div class="space-y-2">
+                              <textarea x-model="draft" rows="2" x-init="$nextTick(() => $el.focus())"
+                                @keydown.enter.prevent="if (!$event.shiftKey) save()"
+                                @keydown.escape.prevent.stop="cancel()"
+                                placeholder="Ton truc mnémotechnique…"
+                                class="w-full px-3 py-2 bg-white border border-ink/20 rounded-lg text-ink focus:border-ink focus:outline-none text-sm"></textarea>
+                              <div class="flex gap-2 justify-end text-sm">
+                                <button type="button" @click="cancel()" class="px-3 py-1.5 text-ink-muted">Annuler</button>
+                                <button type="button" @click="save()" class="px-3 py-1.5 rounded-lg bg-ink text-snow font-semibold">Enregistrer</button>
+                              </div>
+                            </div>
+                          </template>
                         </div>
-                      </template>
+                      </div>
+
                     </div>
                   </div>
 
-                  <!-- Grade buttons for this card (kept rendered to avoid layout shift) -->
+                  <!-- Grade buttons (kept rendered to avoid layout shift; sticky on long single cards) -->
                   <div
                     class="transition-opacity duration-200"
-                    :class="$store.session.showAnswer && $store.session.state !== 'flipping' ? 'opacity-100' : 'opacity-0 pointer-events-none'"
+                    :class="[
+                      $store.session.showAnswer && $store.session.state !== 'flipping' ? 'opacity-100' : 'opacity-0 pointer-events-none',
+                      !$store.session.isPair && 'sticky bottom-0 py-3 -my-3 bg-gradient-to-t from-bg via-bg/90 to-transparent'
+                    ]"
                     x-data="{ get g() { return $store.session.displayed.grades[card.id] } }"
                   >
                     <template x-if="$store.session.inputMode === 'type' && !$store.session.isReviewingPast">
                       <div class="flex items-center gap-2">
-                        <span class="flex-1 text-center font-heading font-semibold py-2 rounded-xl"
-                          :class="g ? 'bg-success/20 text-success' : 'bg-error/20 text-error'"
-                          x-text="g ? '✓ Juste' : '✗ Raté'"></span>
+                        <span class="flex-1 text-center font-semibold py-3 rounded-xl"
+                          :class="g ? 'bg-success/15 text-success' : 'bg-error/15 text-error'"
+                          x-text="g ? 'Juste' : 'Raté'"></span>
                         <button type="button" @click="$store.session.grade(card.id, !g)"
-                          class="flex-1 py-2 rounded-xl surface text-sm hover:border-accent"
+                          class="btn flex-1 py-3 rounded-xl surface text-sm"
                           x-text="g ? 'En fait, non' : 'J\'avais raison'"></button>
                       </div>
                     </template>
@@ -462,23 +476,19 @@
                       <div class="flex gap-3">
                         <button
                           @click="$store.session.grade(card.id, false)"
-                          class="btn btn-error flex-1 rounded-xl font-heading font-semibold flex items-center justify-center gap-2"
-                          :class="[$store.session.isPair ? 'py-3 text-base' : 'py-4 text-lg', g === true ? 'opacity-30' : '', g === false ? 'ring-2 ring-white/70' : '']"
+                          class="btn btn-error flex-1 rounded-xl font-semibold flex items-center justify-center gap-2"
+                          :class="[$store.session.isPair ? 'py-3' : 'py-4 text-lg', g === true ? 'opacity-30' : '', g === false ? 'ring-2 ring-offset-2 ring-offset-bg ring-error' : '']"
                         >
-                          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                          </svg>
-                          <span x-text="$store.session.isPair ? 'Raté' : 'Missed'"></span>
+                          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.25" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                          Raté
                         </button>
                         <button
                           @click="$store.session.grade(card.id, true)"
-                          class="btn btn-success flex-1 rounded-xl font-heading font-semibold flex items-center justify-center gap-2"
-                          :class="[$store.session.isPair ? 'py-3 text-base' : 'py-4 text-lg', g === false ? 'opacity-30' : '', g === true ? 'ring-2 ring-white/70' : '']"
+                          class="btn btn-success flex-1 rounded-xl font-semibold flex items-center justify-center gap-2"
+                          :class="[$store.session.isPair ? 'py-3' : 'py-4 text-lg', g === false ? 'opacity-30' : '', g === true ? 'ring-2 ring-offset-2 ring-offset-bg ring-success' : '']"
                         >
-                          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
-                          </svg>
-                          <span x-text="$store.session.isPair ? 'Su' : 'Got it!'"></span>
+                          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.25" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                          Su
                         </button>
                       </div>
                     </template>
@@ -487,43 +497,40 @@
               </template>
             </div>
 
-            <!-- Type mode: submit / next -->
+            <!-- Type mode: check / next -->
             <template x-if="$store.session.inputMode === 'type' && !$store.session.isReviewingPast">
-              <div class="mt-4">
+              <div class="mt-4 sticky bottom-0 py-3 bg-gradient-to-t from-bg via-bg/90 to-transparent">
                 <template x-if="$store.session.state === 'question'">
                   <button @click="$store.session.submitTyped()"
-                    class="w-full btn btn-accent py-4 rounded-xl font-heading font-semibold text-lg">Vérifier</button>
+                    class="w-full btn btn-accent py-4 rounded-xl font-semibold text-lg">Vérifier</button>
                 </template>
                 <template x-if="$store.session.state === 'answer'">
                   <button @click="$store.session.next()"
-                    class="w-full btn btn-accent py-4 rounded-xl font-heading font-semibold text-lg">Suivant →</button>
+                    class="w-full btn btn-accent py-4 rounded-xl font-semibold text-lg">Carte suivante</button>
                 </template>
               </div>
             </template>
           </div>
 
-          <!-- End Session Button -->
           <button
             @click="$store.session.end()"
-            class="mt-8 text-text-muted hover:text-text-primary transition"
-          >
-            End Session
-          </button>
+            class="mt-8 px-4 py-2 rounded-lg text-text-muted hover:text-text-primary transition"
+          >Terminer la session</button>
 
-          <!-- Keyboard Shortcuts Hint -->
-          <div class="mt-6 text-xs text-text-muted text-center space-x-4 hidden sm:block">
+          <!-- Keyboard shortcuts -->
+          <div class="mt-4 text-xs text-text-muted text-center hidden sm:flex flex-wrap justify-center gap-x-5 gap-y-2">
             <template x-if="$store.session.inputMode === 'flip'">
-              <span class="space-x-4">
-                <span><kbd class="px-2 py-1 bg-surface rounded">Space</kbd> Flip</span>
-                <span><kbd class="px-2 py-1 bg-surface rounded">Enter</kbd> Got it</span>
-                <span><kbd class="px-2 py-1 bg-surface rounded">X</kbd> Missed</span>
+              <span class="flex gap-5">
+                <span><kbd class="px-1.5 py-0.5 border border-border rounded">Espace</kbd> retourner</span>
+                <span><kbd class="px-1.5 py-0.5 border border-border rounded">Entrée</kbd> su</span>
+                <span><kbd class="px-1.5 py-0.5 border border-border rounded">X</kbd> raté</span>
               </span>
             </template>
             <template x-if="$store.session.inputMode === 'type'">
-              <span><kbd class="px-2 py-1 bg-surface rounded">Enter</kbd> Vérifier / Suivant</span>
+              <span><kbd class="px-1.5 py-0.5 border border-border rounded">Entrée</kbd> vérifier, puis suivante</span>
             </template>
-            <span><kbd class="px-2 py-1 bg-surface rounded">←</kbd><kbd class="px-2 py-1 bg-surface rounded">→</kbd> Précédente</span>
-            <span><kbd class="px-2 py-1 bg-surface rounded">Esc</kbd> End</span>
+            <span><kbd class="px-1.5 py-0.5 border border-border rounded">←</kbd> <kbd class="px-1.5 py-0.5 border border-border rounded">→</kbd> naviguer</span>
+            <span><kbd class="px-1.5 py-0.5 border border-border rounded">Échap</kbd> terminer</span>
           </div>
 
         </div>
@@ -531,52 +538,49 @@
 
       <!-- SUMMARY VIEW -->
       <template x-if="$store.app.currentView === 'summary' && $store.app.summary">
-        <div class="max-w-md mx-auto space-y-6">
-          <h1 class="font-heading text-2xl font-bold text-center">Bilan de la session</h1>
-          <div class="grid grid-cols-2 gap-4">
-            <div class="stat-card rounded-xl p-5 text-center">
-              <p class="text-3xl font-heading font-bold text-accent" x-text="$store.app.summary.count"></p>
-              <p class="text-sm text-text-muted mt-1">Réponses</p>
+        <div class="max-w-md mx-auto space-y-8 pt-2">
+          <div>
+            <p class="text-sm text-text-muted"
+              x-text="'Session terminée en ' + Math.floor($store.app.summary.durationMs / 60000) + ' min ' + String(Math.floor($store.app.summary.durationMs / 1000) % 60).padStart(2, '0') + ' s, sens ' + ($store.app.summary.direction === 'reverse' ? 'B → A' : 'A → B')"></p>
+            <h1 class="font-heading text-5xl font-semibold mt-1 tabular-nums" x-text="$store.app.summary.rate + ' %'"></h1>
+            <p class="text-text-muted mt-1" x-text="'de réussite sur ' + $store.app.summary.count + ' réponse' + ($store.app.summary.count > 1 ? 's' : '')"></p>
+
+            <!-- Proportion bar: correct vs missed -->
+            <div class="mt-5 flex h-2 rounded-full overflow-hidden bg-border" aria-hidden="true">
+              <div class="bg-success" :style="'width:' + ($store.app.summary.count ? $store.app.summary.correct / $store.app.summary.count * 100 : 0) + '%'"></div>
+              <div class="bg-error" :style="'width:' + ($store.app.summary.count ? $store.app.summary.incorrect / $store.app.summary.count * 100 : 0) + '%'"></div>
             </div>
-            <div class="stat-card rounded-xl p-5 text-center">
-              <p class="text-3xl font-heading font-bold" x-text="$store.app.summary.rate + ' %'"></p>
-              <p class="text-sm text-text-muted mt-1">Réussite</p>
-            </div>
-            <div class="stat-card rounded-xl p-5 text-center">
-              <p class="text-3xl font-heading font-bold text-success" x-text="$store.app.summary.correct"></p>
-              <p class="text-sm text-text-muted mt-1">✓ Sues</p>
-            </div>
-            <div class="stat-card rounded-xl p-5 text-center">
-              <p class="text-3xl font-heading font-bold text-error" x-text="$store.app.summary.incorrect"></p>
-              <p class="text-sm text-text-muted mt-1">✗ Ratées</p>
+            <div class="mt-2 flex justify-between text-sm">
+              <span class="text-success" x-text="$store.app.summary.correct + ' sue' + ($store.app.summary.correct > 1 ? 's' : '')"></span>
+              <span class="text-error" x-text="$store.app.summary.incorrect + ' ratée' + ($store.app.summary.incorrect > 1 ? 's' : '')"></span>
             </div>
           </div>
-          <p class="text-center text-sm text-text-muted"
-            x-text="'Durée : ' + Math.floor($store.app.summary.durationMs / 60000) + ' min ' + String(Math.floor($store.app.summary.durationMs / 1000) % 60).padStart(2, '0') + ' s · sens ' + ($store.app.summary.direction === 'reverse' ? 'inversé' : 'normal')"></p>
 
           <template x-if="$store.app.summary.missed.length > 0">
-            <div class="space-y-2">
-              <h2 class="font-heading text-lg font-semibold">Mots ratés</h2>
-              <template x-for="c in $store.app.summary.missed" :key="c.id">
-                <div class="surface rounded-lg px-4 py-3 flex items-center justify-between gap-3">
-                  <span class="font-medium min-w-0 truncate" x-text="$store.app.summary.direction === 'reverse' ? c.answer : c.question"></span>
-                  <span class="text-text-muted text-sm min-w-0 truncate text-right" x-text="$store.app.summary.direction === 'reverse' ? c.question : c.answer"></span>
-                </div>
-              </template>
+            <div class="space-y-3">
+              <h2 class="font-heading text-xl font-semibold">Mots ratés</h2>
+              <div class="rounded-xl border border-border divide-y divide-border bg-surface/60">
+                <template x-for="c in $store.app.summary.missed" :key="c.id">
+                  <div class="px-4 py-3 flex items-baseline justify-between gap-4">
+                    <span class="font-medium min-w-0 break-words" x-text="$store.app.summary.direction === 'reverse' ? c.answer : c.question"></span>
+                    <span class="text-text-muted text-sm min-w-0 break-words text-right" x-text="$store.app.summary.direction === 'reverse' ? c.question : c.answer"></span>
+                  </div>
+                </template>
+              </div>
             </div>
           </template>
           <template x-if="$store.app.summary.missed.length === 0">
-            <p class="text-center text-success">Aucune erreur, bravo !</p>
+            <p class="text-success">Aucune erreur, bravo&nbsp;!</p>
           </template>
 
           <div class="flex flex-col gap-3">
             <template x-if="$store.app.summary.missed.length > 0">
               <button @click="$store.app.reviewMissed()"
-                class="btn btn-accent py-4 rounded-xl font-heading font-semibold text-lg"
+                class="btn btn-accent py-4 rounded-xl font-semibold text-lg"
                 x-text="'Revoir les ratés (' + $store.app.summary.missed.length + ')'"></button>
             </template>
             <button @click="$store.app.navigate('home')"
-              class="btn surface py-4 rounded-xl font-heading font-semibold">Retour à l'accueil</button>
+              class="btn surface py-4 rounded-xl font-semibold">Retour à l'accueil</button>
           </div>
         </div>
       </template>
@@ -584,619 +588,584 @@
       <!-- STATS VIEW -->
       <template x-if="$store.app.currentView === 'stats'">
         <div class="space-y-8">
-          
-          <!-- Back Button -->
-          <button 
+
+          <button
             @click="$store.stats.view === 'card' ? $store.stats.backToDeck() : $store.app.navigate('home')"
-            class="flex items-center gap-2 text-text-muted hover:text-text-primary transition"
+            class="flex items-center gap-1.5 -ml-1 text-text-muted hover:text-text-primary transition"
           >
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-            </svg>
-            Back
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 18l-6-6 6-6"/></svg>
+            Retour
           </button>
-          
-          <!-- Deck Stats View -->
+
+          <!-- Deck stats -->
           <template x-if="$store.stats.view === 'deck'">
             <div class="space-y-8">
-              <h1 class="font-heading text-2xl font-bold">Statistics</h1>
-              
-              <!-- Global Stats -->
+              <h1 class="font-heading text-3xl font-semibold">Statistiques</h1>
+
               <template x-if="$store.stats.deckStats">
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                  <div class="stat-card rounded-xl p-5 text-center">
-                    <p class="text-3xl font-heading font-bold text-accent" x-text="$store.stats.deckStats.totalCards"></p>
-                    <p class="text-sm text-text-muted mt-1">Total Cards</p>
+                <dl class="grid grid-cols-2 sm:grid-cols-4 gap-px rounded-xl overflow-hidden border border-border bg-border">
+                  <div class="bg-surface p-4">
+                    <dt class="text-sm text-text-muted">Cartes</dt>
+                    <dd class="font-heading text-3xl font-semibold mt-1" x-text="$store.stats.deckStats.totalCards"></dd>
                   </div>
-                  <div class="stat-card rounded-xl p-5 text-center">
-                    <p class="text-3xl font-heading font-bold text-accent" x-text="$store.stats.deckStats.cardsStudied"></p>
-                    <p class="text-sm text-text-muted mt-1">Cards Studied</p>
+                  <div class="bg-surface p-4">
+                    <dt class="text-sm text-text-muted">Étudiées</dt>
+                    <dd class="font-heading text-3xl font-semibold mt-1" x-text="$store.stats.deckStats.cardsStudied"></dd>
                   </div>
-                  <div class="stat-card rounded-xl p-5 text-center">
-                    <p class="text-3xl font-heading font-bold text-success" x-text="$store.stats.deckStats.correctRate + '%'"></p>
-                    <p class="text-sm text-text-muted mt-1">Success Rate</p>
+                  <div class="bg-surface p-4">
+                    <dt class="text-sm text-text-muted">Réussite</dt>
+                    <dd class="font-heading text-3xl font-semibold mt-1 text-success" x-text="$store.stats.deckStats.correctRate + ' %'"></dd>
                   </div>
-                  <div class="stat-card rounded-xl p-5 text-center">
-                    <p class="text-3xl font-heading font-bold text-accent" x-text="$store.stats.deckStats.totalReviews"></p>
-                    <p class="text-sm text-text-muted mt-1">Total Reviews</p>
+                  <div class="bg-surface p-4">
+                    <dt class="text-sm text-text-muted">Révisions</dt>
+                    <dd class="font-heading text-3xl font-semibold mt-1" x-text="$store.stats.deckStats.totalReviews"></dd>
                   </div>
-                </div>
+                </dl>
               </template>
-              
-              <!-- Per-Card Stats -->
-              <div class="space-y-4">
-                <div class="flex items-center justify-between gap-3">
-                  <h2 class="font-heading text-xl font-semibold">Cards</h2>
-                  <span class="text-xs text-text-muted" x-text="$store.stats.filteredCards.length + ' / ' + $store.stats.cardStats.length"></span>
+
+              <div class="space-y-3">
+                <div class="flex items-baseline justify-between gap-3">
+                  <h2 class="font-heading text-xl font-semibold">Mots</h2>
+                  <span class="text-sm text-text-muted tabular-nums" x-text="$store.stats.filteredCards.length + ' sur ' + $store.stats.cardStats.length"></span>
                 </div>
                 <input type="search" x-model="$store.stats.query"
-                  placeholder="Chercher un mot (les deux côtés)…"
+                  placeholder="Chercher un mot, dans un sens ou l'autre…"
                   autocomplete="off" autocapitalize="off" spellcheck="false"
-                  class="w-full px-4 py-3 bg-bg border border-border rounded-lg focus:border-accent focus:outline-none transition">
-                <div class="space-y-2">
+                  class="w-full px-4 py-3 bg-surface border border-border rounded-xl focus:border-accent focus:outline-none transition">
+                <div class="flex justify-end gap-6 pr-4 text-xs text-text-muted">
+                  <span class="w-12 text-right">A → B</span><span class="w-12 text-right">B → A</span>
+                </div>
+                <div class="rounded-xl border border-border divide-y divide-border bg-surface/60 overflow-hidden">
                   <template x-for="card in $store.stats.filteredCards" :key="card.id">
-                    <div
-                      class="surface rounded-lg p-4 cursor-pointer hover:border-accent transition"
+                    <button type="button"
+                      class="w-full text-left px-4 py-3 hover:bg-surface-hover transition flex items-center justify-between gap-4"
                       @click="$store.stats.selectCard(card)"
                     >
-                      <div class="flex items-center justify-between gap-4">
-                        <div class="flex-1 min-w-0">
-                          <p class="font-medium truncate" x-text="card.question"></p>
-                          <p class="text-sm text-text-muted truncate" x-text="card.answer"></p>
-                        </div>
-                        <div class="flex flex-col items-end gap-0.5 text-sm shrink-0">
-                          <span>
-                            <span class="text-text-muted">→</span>
-                            <span class="font-semibold" :class="$store.stats.pctClass(card.stats)" x-text="$store.stats.pct(card.stats)"></span>
-                            <span x-show="card.stats.fastStreak >= 3" title="Sue rapidement 3 fois de suite">⚡</span>
-                          </span>
-                          <span>
-                            <span class="text-text-muted">←</span>
-                            <span class="font-semibold" :class="$store.stats.pctClass(card.rstats)" x-text="$store.stats.pct(card.rstats)"></span>
-                            <span x-show="card.rstats.fastStreak >= 3" title="Sue rapidement 3 fois de suite">⚡</span>
-                          </span>
-                        </div>
+                      <div class="flex-1 min-w-0">
+                        <p class="font-medium truncate" x-text="card.question"></p>
+                        <p class="text-sm text-text-muted truncate" x-text="card.answer"></p>
                       </div>
-                    </div>
+                      <div class="flex gap-6 text-sm shrink-0 tabular-nums">
+                        <span class="w-12 text-right">
+                          <span class="font-semibold" :class="$store.stats.pctClass(card.stats)" x-text="$store.stats.pct(card.stats)"></span><span x-show="card.stats.fastStreak >= 3" title="Sue rapidement 3 fois de suite">⚡</span>
+                        </span>
+                        <span class="w-12 text-right">
+                          <span class="font-semibold" :class="$store.stats.pctClass(card.rstats)" x-text="$store.stats.pct(card.rstats)"></span><span x-show="card.rstats.fastStreak >= 3" title="Sue rapidement 3 fois de suite">⚡</span>
+                        </span>
+                      </div>
+                    </button>
                   </template>
                   <template x-if="$store.stats.filteredCards.length === 0">
-                    <p class="text-sm text-text-muted text-center py-4">Aucun mot ne correspond.</p>
+                    <p class="text-sm text-text-muted text-center py-6">Aucun mot ne correspond.</p>
                   </template>
                 </div>
               </div>
             </div>
           </template>
-          
-          <!-- Card Detail View -->
+
+          <!-- Card detail -->
           <template x-if="$store.stats.view === 'card' && $store.stats.selectedCard">
-            <div class="space-y-6" x-data="{ card: $store.stats.selectedCard }">
-              <div class="surface rounded-xl p-6">
-                <p class="text-sm text-text-muted uppercase tracking-wider mb-2">Question</p>
-                <p class="text-xl font-heading font-semibold" x-text="card.question"></p>
-              </div>
-              
-              <div class="surface rounded-xl p-6">
-                <p class="text-sm text-text-muted uppercase tracking-wider mb-2">Answer</p>
-                <p class="text-xl font-heading font-semibold" x-text="card.answer"></p>
-                <div x-data="{ get x() { return CardExtras.layout(card) } }">
-                        <template x-for="s in x.syllabic">
-                          <p class="text-xl font-semibold font-syllabic mt-2" x-text="s"></p>
-                        </template>
-                        <template x-for="g in x.gloss">
-                          <p class="text-sm font-mono text-text-muted mt-1" x-text="g"></p>
-                        </template>
-                        <template x-if="x.audio.length">
-                          <div class="flex justify-center gap-2 mt-3">
-                            <template x-for="(u, i) in x.audio" :key="card.id + '|' + i">
-                              <span x-data="audioButton(u)">
-                                <button x-show="!failed" type="button" @mousedown.prevent @click.stop="play(); $el.blur()"
-                                  class="px-3 py-1 rounded-full border border-border/50 text-lg hover:border-accent transition-colors"
-                                  :class="playing && 'border-accent text-accent'" aria-label="Play pronunciation">🔊</button>
-                                <a x-show="failed" :href="url" target="_blank" rel="noopener" @click.stop
-                                  class="text-sm text-accent underline">🔊 open link</a>
-                              </span>
-                            </template>
-                          </div>
-                        </template>
-                        <template x-if="x.body.length || x.images.length">
-                          <div class="mt-6 pt-4 border-t border-border/50 space-y-3 text-left">
-                            <template x-for="e in x.body">
-                              <div>
-                                <p class="text-xs text-text-muted mb-1 uppercase tracking-wider" x-text="e.label"></p>
-                                <p class="text-base text-text-primary/80 whitespace-pre-line" :class="e.kind === 'example' && 'italic'" x-text="e.value"></p>
-                              </div>
-                            </template>
-                            <template x-for="src in x.images">
-                              <div x-data="{ broken: false }" class="text-center">
-                                <img x-show="!broken" :src="src" loading="lazy" alt="" @error="broken = true" class="max-h-40 mx-auto rounded">
-                                <a x-show="broken" :href="src" target="_blank" rel="noopener" @click.stop class="text-sm text-accent underline">image link</a>
-                              </div>
-                            </template>
-                          </div>
-                        </template>
+            <div class="space-y-8 max-w-xl" x-data="{ card: $store.stats.selectedCard }">
+
+              <!-- The card itself, as an open entry -->
+              <div class="rounded-2xl bg-snow text-ink p-6 shadow-xl" x-data="{ get x() { return CardExtras.layout(card) } }">
+                <p class="text-sm text-ink-muted">Question</p>
+                <p class="word mt-0.5 whitespace-pre-line break-words" :class="wordSize(card.question, true)" x-text="card.question"></p>
+                <div class="entry-head mt-4 pt-4 border-t border-ink/10">
+                  <p class="text-sm text-ink-muted">Réponse</p>
+                  <p class="word mt-0.5 whitespace-pre-line break-words" :class="wordSize(card.answer, true)" x-text="card.answer"></p>
+                  <template x-for="s in x.syllabic">
+                    <p class="text-2xl font-semibold font-syllabic mt-1.5 whitespace-pre-line break-words" x-text="s"></p>
+                  </template>
+                  <template x-for="g in x.gloss">
+                    <p class="text-sm font-mono text-ink-muted mt-1 break-words" x-text="g"></p>
+                  </template>
+                  <template x-if="x.audio.length">
+                    <div class="flex gap-2 mt-3">
+                      <template x-for="(u, i) in x.audio" :key="card.id + '|' + i">
+                        <span x-data="audioButton(u)">
+                          <button x-show="!failed" type="button" @mousedown.prevent @click.stop="play(); $el.blur()"
+                            class="w-10 h-10 grid place-items-center rounded-full border border-ink/15 hover:border-ink/40 transition-colors"
+                            :class="playing && 'bg-ink text-snow border-ink'" aria-label="Écouter">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linejoin="round" d="M4 10v4h3l5 4V6L7 10H4z"/><path stroke-linecap="round" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+                          </button>
+                          <a x-show="failed" :href="url" target="_blank" rel="noopener" @click.stop
+                            class="text-sm text-hint-ink underline">Ouvrir l'audio</a>
+                        </span>
+                      </template>
+                    </div>
+                  </template>
+                </div>
+                <template x-if="x.body.length || x.images.length">
+                  <div class="mt-4 space-y-3">
+                    <template x-for="e in x.body">
+                      <div>
+                        <p class="text-xs text-ink-muted mb-0.5" x-text="e.label === 'Example' ? 'Exemple' : e.label"></p>
+                        <p class="leading-relaxed whitespace-pre-line break-words" :class="e.kind === 'example' && 'italic font-heading'" x-text="e.value"></p>
                       </div>
-              </div>
-              
-              <div class="surface rounded-xl p-5" @click.stop>
-                <p class="text-sm text-text-muted uppercase tracking-wider mb-2">Truc mnémotechnique</p>
-                <div x-data="mnemonic(card)">
-                  <template x-if="!editing">
-                    <button type="button" @click="edit()" class="w-full text-left text-sm"
-                      :class="text ? '' : 'text-text-muted'">
-                      <span x-text="text ? '💡 ' + text : '💡 Ajouter un truc'" class="whitespace-pre-line"></span>
+                    </template>
+                    <template x-for="src in x.images">
+                      <div x-data="{ broken: false }" class="text-center">
+                        <img x-show="!broken" :src="src" loading="lazy" alt="" @error="broken = true" class="max-h-40 mx-auto rounded-lg">
+                        <a x-show="broken" :href="src" target="_blank" rel="noopener" @click.stop class="text-sm text-hint-ink underline">Voir l'image</a>
+                      </div>
+                    </template>
+                  </div>
+                </template>
+
+                <div class="mt-5" x-data="mnemonic(card)" @click.stop>
+                  <template x-if="!editing && text">
+                    <button type="button" @click="edit()" class="w-full text-left rounded-lg bg-[#f6e7bd] px-3 py-2 text-sm leading-relaxed">
+                      <span class="whitespace-pre-line break-words" x-text="text"></span>
                     </button>
+                  </template>
+                  <template x-if="!editing && !text">
+                    <button type="button" @click="edit()" class="text-sm text-ink-muted hover:text-ink py-1">+ Ajouter un truc mnémotechnique</button>
                   </template>
                   <template x-if="editing">
                     <div class="space-y-2">
                       <textarea x-model="draft" rows="2" x-init="$nextTick(() => $el.focus())"
                         @keydown.enter.prevent="if (!$event.shiftKey) save()"
-                        class="w-full px-3 py-2 bg-bg border border-border rounded-lg focus:border-accent focus:outline-none text-sm"></textarea>
+                        placeholder="Ton truc mnémotechnique…"
+                        class="w-full px-3 py-2 bg-white border border-ink/20 rounded-lg text-ink focus:border-ink focus:outline-none text-sm"></textarea>
                       <div class="flex gap-2 justify-end text-sm">
-                        <button type="button" @click="cancel()" class="px-3 py-1 text-text-muted">Annuler</button>
-                        <button type="button" @click="save()" class="px-3 py-1 rounded-lg btn-accent font-semibold">Enregistrer</button>
+                        <button type="button" @click="cancel()" class="px-3 py-1.5 text-ink-muted">Annuler</button>
+                        <button type="button" @click="save()" class="px-3 py-1.5 rounded-lg bg-ink text-snow font-semibold">Enregistrer</button>
                       </div>
                     </div>
                   </template>
                 </div>
               </div>
 
-              <template x-for="d in [{ key: 'stats', label: 'Sens normal (A → B)' }, { key: 'rstats', label: 'Sens inversé (B → A)' }]" :key="d.key">
+              <template x-for="d in [{ key: 'stats', label: 'Sens normal, A → B' }, { key: 'rstats', label: 'Sens inversé, B → A' }]" :key="d.key">
                 <div class="space-y-3">
-                  <h3 class="font-heading font-semibold" x-text="d.label"></h3>
-                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div class="stat-card rounded-xl p-4 text-center">
-                      <p class="text-2xl font-heading font-bold text-accent" x-text="card[d.key].totalReviews"></p>
-                      <p class="text-xs text-text-muted mt-1">Total Reviews</p>
+                  <h3 class="font-heading text-lg font-semibold" x-text="d.label"></h3>
+                  <dl class="grid grid-cols-4 gap-px rounded-xl overflow-hidden border border-border bg-border text-center">
+                    <div class="bg-surface py-3">
+                      <dd class="font-heading text-2xl font-semibold" x-text="card[d.key].totalReviews"></dd>
+                      <dt class="text-xs text-text-muted mt-0.5">Révisions</dt>
                     </div>
-                    <div class="stat-card rounded-xl p-4 text-center">
-                      <p class="text-2xl font-heading font-bold text-success" x-text="card[d.key].correct"></p>
-                      <p class="text-xs text-text-muted mt-1">Correct</p>
+                    <div class="bg-surface py-3">
+                      <dd class="font-heading text-2xl font-semibold text-success" x-text="card[d.key].correct"></dd>
+                      <dt class="text-xs text-text-muted mt-0.5">Sues</dt>
                     </div>
-                    <div class="stat-card rounded-xl p-4 text-center">
-                      <p class="text-2xl font-heading font-bold text-error" x-text="card[d.key].incorrect"></p>
-                      <p class="text-xs text-text-muted mt-1">Incorrect</p>
+                    <div class="bg-surface py-3">
+                      <dd class="font-heading text-2xl font-semibold text-error" x-text="card[d.key].incorrect"></dd>
+                      <dt class="text-xs text-text-muted mt-0.5">Ratées</dt>
                     </div>
-                    <div class="stat-card rounded-xl p-4 text-center">
-                      <p class="text-2xl font-heading font-bold text-accent" x-text="card[d.key].streak"></p>
-                      <p class="text-xs text-text-muted mt-1">Current Streak</p>
+                    <div class="bg-surface py-3">
+                      <dd class="font-heading text-2xl font-semibold" x-text="card[d.key].streak"></dd>
+                      <dt class="text-xs text-text-muted mt-0.5">Série</dt>
                     </div>
-                  </div>
-                  <div class="surface rounded-xl p-4 text-sm space-y-2">
-                    <div class="flex justify-between items-center">
-                      <span class="text-text-muted">Temps de réflexion moyen</span>
-                      <span class="font-semibold" x-text="card[d.key].avgThinkMs == null ? '–' : (card[d.key].avgThinkMs / 1000).toFixed(1) + ' s'"></span>
+                  </dl>
+                  <dl class="text-sm divide-y divide-border/70">
+                    <div class="flex justify-between py-2">
+                      <dt class="text-text-muted">Temps de réflexion moyen</dt>
+                      <dd class="font-medium tabular-nums" x-text="card[d.key].avgThinkMs == null ? '–' : (card[d.key].avgThinkMs / 1000).toFixed(1).replace('.', ',') + ' s'"></dd>
                     </div>
-                    <div class="flex justify-between items-center">
-                      <span class="text-text-muted">Dernier temps de réflexion</span>
-                      <span class="font-semibold" x-text="card[d.key].lastThinkMs == null ? '–' : (card[d.key].lastThinkMs / 1000).toFixed(1) + ' s' + (card[d.key].fastStreak >= 3 ? ' ⚡' : '')"></span>
+                    <div class="flex justify-between py-2">
+                      <dt class="text-text-muted">Dernier temps de réflexion</dt>
+                      <dd class="font-medium tabular-nums" x-text="card[d.key].lastThinkMs == null ? '–' : (card[d.key].lastThinkMs / 1000).toFixed(1).replace('.', ',') + ' s' + (card[d.key].fastStreak >= 3 ? ' ⚡' : '')"></dd>
                     </div>
-                    <div class="flex justify-between items-center">
-                      <span class="text-text-muted">Average Response Time</span>
-                      <span class="font-semibold" x-text="(card[d.key].avgDurationMs / 1000).toFixed(1) + 's'"></span>
+                    <div class="flex justify-between py-2">
+                      <dt class="text-text-muted">Temps de réponse moyen</dt>
+                      <dd class="font-medium tabular-nums" x-text="(card[d.key].avgDurationMs / 1000).toFixed(1).replace('.', ',') + ' s'"></dd>
                     </div>
-                    <div class="flex justify-between items-center">
-                      <span class="text-text-muted">Last Reviewed</span>
-                      <span class="font-semibold" x-text="card[d.key].lastSeenAt ? new Date(card[d.key].lastSeenAt).toLocaleDateString() : 'Never'"></span>
+                    <div class="flex justify-between py-2">
+                      <dt class="text-text-muted">Dernière révision</dt>
+                      <dd class="font-medium" x-text="card[d.key].lastSeenAt ? new Date(card[d.key].lastSeenAt).toLocaleDateString('fr') : 'jamais'"></dd>
                     </div>
-                  </div>
+                  </dl>
                 </div>
               </template>
             </div>
           </template>
-          
+
         </div>
       </template>
 
       <!-- SETTINGS VIEW -->
       <template x-if="$store.app.currentView === 'settings'">
-        <div class="space-y-8">
-          
-          <!-- Back Button -->
-          <button 
-            @click="$store.app.navigate('home')"
-            class="flex items-center gap-2 text-text-muted hover:text-text-primary transition"
-          >
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-            </svg>
-            Back
-          </button>
-          
-          <h1 class="font-heading text-2xl font-bold">Settings</h1>
-          
-          <!-- Algorithm Settings -->
-          <div class="surface rounded-xl p-6 space-y-6">
-            <h2 class="font-heading text-lg font-semibold">Algorithm Parameters</h2>
-            
-            <!-- Success Multiplier (a) -->
-            <div>
-              <div class="flex justify-between mb-2">
-                <label class="text-text-muted">Success Multiplier</label>
-                <span class="font-mono text-accent" x-text="$store.settings.values.successMultiplier"></span>
-              </div>
-              <input
-                type="range"
-                min="1.1" max="3.0" step="0.1"
-                class="w-full"
-                x-model="$store.settings.values.successMultiplier"
-                @change="$store.settings.update('successMultiplier', $event.target.value)"
-              >
-              <p class="text-xs text-text-muted mt-1">Higher = correct answers grow intervals faster</p>
-            </div>
+        <div class="space-y-10 max-w-xl">
 
-            <!-- Failure Multiplier (b) -->
-            <div>
-              <div class="flex justify-between mb-2">
-                <label class="text-text-muted">Failure Multiplier</label>
-                <span class="font-mono text-accent" x-text="$store.settings.values.failureMultiplier"></span>
-              </div>
-              <input
-                type="range"
-                min="0.1" max="0.9" step="0.05"
-                class="w-full"
-                x-model="$store.settings.values.failureMultiplier"
-                @change="$store.settings.update('failureMultiplier', $event.target.value)"
-              >
-              <p class="text-xs text-text-muted mt-1">Lower = missed cards reset harder</p>
-            </div>
-
-            <!-- Initial Stability (S₀) -->
-            <div>
-              <div class="flex justify-between mb-2">
-                <label class="text-text-muted">Initial Stability (days)</label>
-                <span class="font-mono text-accent" x-text="$store.settings.values.initialStability"></span>
-              </div>
-              <input
-                type="range"
-                min="0.25" max="5.0" step="0.25"
-                class="w-full"
-                x-model="$store.settings.values.initialStability"
-                @change="$store.settings.update('initialStability', $event.target.value)"
-              >
-              <p class="text-xs text-text-muted mt-1">Days before a new card becomes due</p>
-            </div>
-            
-            <!-- New Cards Per Session -->
-            <div>
-              <div class="flex justify-between mb-2">
-                <label class="text-text-muted">New Cards Per Session</label>
-                <span class="font-mono text-accent" x-text="$store.settings.values.newCardsPerSession == 0 ? '∞' : $store.settings.values.newCardsPerSession"></span>
-              </div>
-              <input
-                type="range"
-                min="0" max="20" step="1"
-                class="w-full"
-                x-model="$store.settings.values.newCardsPerSession"
-                @change="$store.settings.update('newCardsPerSession', $event.target.value)"
-              >
-              <p class="text-xs text-text-muted mt-1">Max new cards introduced per session (0 = unlimited)</p>
-            </div>
-
-            <!-- Think time -->
-            <div>
-              <div class="flex justify-between mb-2">
-                <label class="text-text-muted">Réponse rapide (s)</label>
-                <span class="font-mono text-accent" x-text="'≤ ' + $store.settings.values.fastThresholdSec + ' s → ×' + $store.settings.values.fastBonus"></span>
-              </div>
-              <input type="range" min="1" max="10" step="0.5" class="w-full"
-                x-model="$store.settings.values.fastThresholdSec"
-                @change="$store.settings.update('fastThresholdSec', $event.target.value)">
-              <input type="range" min="1" max="2" step="0.05" class="w-full mt-2"
-                x-model="$store.settings.values.fastBonus"
-                @change="$store.settings.update('fastBonus', $event.target.value)">
-              <p class="text-xs text-text-muted mt-1">Temps de réflexion (jusqu'au retournement) sous ce seuil : la carte monte plus vite</p>
-            </div>
-
-            <div>
-              <div class="flex justify-between mb-2">
-                <label class="text-text-muted">Réponse lente (s)</label>
-                <span class="font-mono text-accent" x-text="'≥ ' + $store.settings.values.slowThresholdSec + ' s → ×' + $store.settings.values.slowPenalty"></span>
-              </div>
-              <input type="range" min="4" max="30" step="1" class="w-full"
-                x-model="$store.settings.values.slowThresholdSec"
-                @change="$store.settings.update('slowThresholdSec', $event.target.value)">
-              <input type="range" min="0.3" max="1" step="0.05" class="w-full mt-2"
-                x-model="$store.settings.values.slowPenalty"
-                @change="$store.settings.update('slowPenalty', $event.target.value)">
-              <p class="text-xs text-text-muted mt-1">Bonne réponse mais lente : la carte monte moins vite (jamais de recul)</p>
-            </div>
-
-            <label class="flex items-center justify-between gap-4 cursor-pointer">
-              <span>
-                <span class="text-text-muted">Grouper les mots qui se ressemblent</span>
-                <span class="block text-xs text-text-muted mt-1">Ex. ivvili / ivvilu côte à côte</span>
-              </span>
-              <input type="checkbox" class="w-5 h-5 accent-[#00d4ff]"
-                :checked="$store.settings.values.groupSimilar"
-                @change="$store.settings.setFlag('groupSimilar', $event.target.checked)">
-            </label>
-
-            <label class="flex items-center justify-between gap-4 cursor-pointer">
-              <span>
-                <span class="text-text-muted">Ignorer les accents (réponse tapée)</span>
-                <span class="block text-xs text-text-muted mt-1">« beluga » accepté pour « béluga »</span>
-              </span>
-              <input type="checkbox" class="w-5 h-5 accent-[#00d4ff]"
-                :checked="$store.settings.values.ignoreAccents"
-                @change="$store.settings.setFlag('ignoreAccents', $event.target.checked)">
-            </label>
-
-            <!-- Due-card Bias (α) -->
-            <div>
-              <div class="flex justify-between mb-2">
-                <label class="text-text-muted">Due-card Bias (α)</label>
-                <span class="font-mono text-accent" x-text="$store.settings.values.pickerAlpha"></span>
-              </div>
-              <input
-                type="range"
-                min="0.5" max="3.0" step="0.1"
-                class="w-full"
-                x-model="$store.settings.values.pickerAlpha"
-                @change="$store.settings.update('pickerAlpha', $event.target.value)"
-              >
-              <p class="text-xs text-text-muted mt-1">Higher = stronger bias toward cards with low recall</p>
-            </div>
-
-            <!-- Reset Button -->
-            <button 
-              @click="$store.settings.reset()"
-              class="w-full btn surface py-3 rounded-lg text-text-muted hover:text-error hover:border-error transition"
+          <div>
+            <button
+              @click="$store.app.navigate('home')"
+              class="flex items-center gap-1.5 -ml-1 text-text-muted hover:text-text-primary transition"
             >
-              Reset to Defaults
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 18l-6-6 6-6"/></svg>
+              Retour
             </button>
+            <h1 class="font-heading text-3xl font-semibold mt-6">Réglages</h1>
           </div>
-          
-          <!-- Decks Section -->
-          <div class="surface rounded-xl p-6 space-y-4">
-            <div class="flex items-center justify-between">
-              <h2 class="font-heading text-lg font-semibold">Decks</h2>
-              <button
-                @click="$store.app.navigate('add-deck')"
-                class="btn btn-accent px-4 py-2 rounded-lg font-semibold text-sm"
-              >
-                + Add Deck
-              </button>
+
+          <!-- Session options -->
+          <section class="space-y-4">
+            <h2 class="font-heading text-xl font-semibold">Pendant la session</h2>
+            <div class="rounded-xl border border-border divide-y divide-border bg-surface/60">
+              <label class="flex items-center justify-between gap-4 p-4 cursor-pointer">
+                <span>
+                  <span class="block">Grouper les mots qui se ressemblent</span>
+                  <span class="block text-sm text-text-muted mt-0.5">Par exemple ivvili et ivvilu, côte à côte</span>
+                </span>
+                <input type="checkbox" class="w-5 h-5 shrink-0 accent-[#e2b84b]"
+                  :checked="$store.settings.values.groupSimilar"
+                  @change="$store.settings.setFlag('groupSimilar', $event.target.checked)">
+              </label>
+              <label class="flex items-center justify-between gap-4 p-4 cursor-pointer">
+                <span>
+                  <span class="block">Ignorer les accents dans les réponses tapées</span>
+                  <span class="block text-sm text-text-muted mt-0.5">« beluga » accepté pour « béluga »</span>
+                </span>
+                <input type="checkbox" class="w-5 h-5 shrink-0 accent-[#e2b84b]"
+                  :checked="$store.settings.values.ignoreAccents"
+                  @change="$store.settings.setFlag('ignoreAccents', $event.target.checked)">
+              </label>
+              <div class="p-4">
+                <div class="flex justify-between gap-4 mb-2">
+                  <label for="s-new">Nouvelles cartes par session</label>
+                  <span class="font-medium text-accent tabular-nums" x-text="$store.settings.values.newCardsPerSession == 0 ? 'illimité' : $store.settings.values.newCardsPerSession"></span>
+                </div>
+                <input id="s-new" type="range" min="0" max="20" step="1" class="w-full"
+                  x-model="$store.settings.values.newCardsPerSession"
+                  @change="$store.settings.update('newCardsPerSession', $event.target.value)">
+                <p class="text-sm text-text-muted mt-1">0 pour ne pas limiter</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- Algorithm -->
+          <section class="space-y-4">
+            <div>
+              <h2 class="font-heading text-xl font-semibold">Répétition espacée</h2>
+              <p class="text-sm text-text-muted mt-1">Règle la vitesse à laquelle les cartes s'espacent. Les valeurs par défaut conviennent à la plupart des paquets.</p>
+            </div>
+            <div class="rounded-xl border border-border divide-y divide-border bg-surface/60">
+              <div class="p-4">
+                <div class="flex justify-between gap-4 mb-2">
+                  <label for="s-succ">Multiplicateur de réussite</label>
+                  <span class="font-medium text-accent tabular-nums" x-text="'× ' + $store.settings.values.successMultiplier"></span>
+                </div>
+                <input id="s-succ" type="range" min="1.1" max="3.0" step="0.1" class="w-full"
+                  x-model="$store.settings.values.successMultiplier"
+                  @change="$store.settings.update('successMultiplier', $event.target.value)">
+                <p class="text-sm text-text-muted mt-1">Plus haut&nbsp;: une bonne réponse espace davantage la prochaine révision</p>
+              </div>
+              <div class="p-4">
+                <div class="flex justify-between gap-4 mb-2">
+                  <label for="s-fail">Multiplicateur d'échec</label>
+                  <span class="font-medium text-accent tabular-nums" x-text="'× ' + $store.settings.values.failureMultiplier"></span>
+                </div>
+                <input id="s-fail" type="range" min="0.1" max="0.9" step="0.05" class="w-full"
+                  x-model="$store.settings.values.failureMultiplier"
+                  @change="$store.settings.update('failureMultiplier', $event.target.value)">
+                <p class="text-sm text-text-muted mt-1">Plus bas&nbsp;: une carte ratée revient plus vite</p>
+              </div>
+              <div class="p-4">
+                <div class="flex justify-between gap-4 mb-2">
+                  <label for="s-init">Stabilité initiale</label>
+                  <span class="font-medium text-accent tabular-nums" x-text="$store.settings.values.initialStability + ' j'"></span>
+                </div>
+                <input id="s-init" type="range" min="0.25" max="5.0" step="0.25" class="w-full"
+                  x-model="$store.settings.values.initialStability"
+                  @change="$store.settings.update('initialStability', $event.target.value)">
+                <p class="text-sm text-text-muted mt-1">Nombre de jours avant qu'une nouvelle carte soit à revoir</p>
+              </div>
+              <div class="p-4">
+                <div class="flex justify-between gap-4 mb-2">
+                  <label for="s-fast">Réponse rapide</label>
+                  <span class="font-medium text-accent tabular-nums" x-text="'≤ ' + $store.settings.values.fastThresholdSec + ' s, × ' + $store.settings.values.fastBonus"></span>
+                </div>
+                <input id="s-fast" type="range" min="1" max="10" step="0.5" class="w-full"
+                  x-model="$store.settings.values.fastThresholdSec"
+                  @change="$store.settings.update('fastThresholdSec', $event.target.value)">
+                <input type="range" min="1" max="2" step="0.05" class="w-full mt-3" aria-label="Bonus de réponse rapide"
+                  x-model="$store.settings.values.fastBonus"
+                  @change="$store.settings.update('fastBonus', $event.target.value)">
+                <p class="text-sm text-text-muted mt-1">Si tu réfléchis moins longtemps que ce seuil avant de retourner, la carte s'espace plus vite</p>
+              </div>
+              <div class="p-4">
+                <div class="flex justify-between gap-4 mb-2">
+                  <label for="s-slow">Réponse lente</label>
+                  <span class="font-medium text-accent tabular-nums" x-text="'≥ ' + $store.settings.values.slowThresholdSec + ' s, × ' + $store.settings.values.slowPenalty"></span>
+                </div>
+                <input id="s-slow" type="range" min="4" max="30" step="1" class="w-full"
+                  x-model="$store.settings.values.slowThresholdSec"
+                  @change="$store.settings.update('slowThresholdSec', $event.target.value)">
+                <input type="range" min="0.3" max="1" step="0.05" class="w-full mt-3" aria-label="Pénalité de réponse lente"
+                  x-model="$store.settings.values.slowPenalty"
+                  @change="$store.settings.update('slowPenalty', $event.target.value)">
+                <p class="text-sm text-text-muted mt-1">Bonne réponse mais lente&nbsp;: la carte s'espace moins vite, sans jamais reculer</p>
+              </div>
+              <div class="p-4">
+                <div class="flex justify-between gap-4 mb-2">
+                  <label for="s-alpha">Priorité aux cartes à revoir</label>
+                  <span class="font-medium text-accent tabular-nums" x-text="'α = ' + $store.settings.values.pickerAlpha"></span>
+                </div>
+                <input id="s-alpha" type="range" min="0.5" max="3.0" step="0.1" class="w-full"
+                  x-model="$store.settings.values.pickerAlpha"
+                  @change="$store.settings.update('pickerAlpha', $event.target.value)">
+                <p class="text-sm text-text-muted mt-1">Plus haut&nbsp;: les cartes mal retenues reviennent plus souvent</p>
+              </div>
+            </div>
+            <button
+              @click="$store.settings.reset()"
+              class="btn text-sm text-text-muted hover:text-text-primary underline underline-offset-4"
+            >Rétablir les valeurs par défaut</button>
+          </section>
+
+          <!-- Decks -->
+          <section class="space-y-4">
+            <div class="flex items-baseline justify-between">
+              <h2 class="font-heading text-xl font-semibold">Paquets</h2>
+              <button @click="$store.app.navigate('add-deck')" class="text-sm text-accent hover:underline">Ajouter un paquet</button>
             </div>
 
             <template x-if="$store.app.decks.length === 0">
-              <p class="text-text-muted text-sm">No decks yet. Add one from a public Google Sheet.</p>
+              <p class="text-text-muted text-sm">Aucun paquet pour l'instant. Ajoute-en un à partir d'une feuille Google Sheets publique.</p>
             </template>
 
             <template x-if="$store.app.decks.length > 0">
-              <div class="space-y-3">
+              <div class="rounded-xl border border-border divide-y divide-border bg-surface/60">
                 <template x-for="deck in $store.app.decks" :key="deck.id">
-                  <div class="border border-border rounded-lg p-4 flex items-center justify-between gap-4">
+                  <div class="p-4 flex items-center justify-between gap-4">
                     <div class="flex-1 min-w-0">
-                      <p class="font-semibold truncate" x-text="deck.name"></p>
-                      <p class="text-xs text-text-muted mt-1">
-                        <span x-text="CardStorage.getByDeck(deck.id).length"></span> cards
-                        &bull;
-                        <span x-text="SyncService.getSyncStatus(deck.id).message"></span>
-                      </p>
+                      <p class="font-medium truncate" x-text="deck.name"></p>
+                      <p class="text-sm text-text-muted mt-0.5"
+                        x-text="CardStorage.getByDeck(deck.id).length + ' cartes, ' + SyncService.getSyncStatus(deck.id).message.toLowerCase()"></p>
                     </div>
-                    <div class="flex items-center gap-2 shrink-0">
+                    <div class="flex items-center gap-4 shrink-0 text-sm">
                       <button
                         @click="SyncService.syncDeck(deck.id).then(r => r.success ? $store.app.showSuccess(r.message) : $store.app.showError(r.message))"
-                        class="text-sm text-accent hover:underline"
-                      >
-                        Refresh
-                      </button>
+                        class="text-accent hover:underline"
+                      >Synchroniser</button>
                       <button
-                        @click="if(confirm('Remove this deck? Its cards will be archived.')) $store.app.deleteDeck(deck.id)"
-                        class="text-sm text-text-muted hover:text-error"
-                      >
-                        Remove
-                      </button>
+                        @click="if(confirm('Retirer ce paquet ? Ses cartes seront archivées.')) $store.app.deleteDeck(deck.id)"
+                        class="text-text-muted hover:text-error"
+                      >Retirer</button>
                     </div>
                   </div>
                 </template>
               </div>
             </template>
-          </div>
-          
-          <!-- Debug -->
-          <div class="surface rounded-xl p-6 space-y-4">
-            <h2 class="font-heading text-lg font-semibold">Debug</h2>
-            <button
-              @click="
-                const data = {};
-                Object.values(STORAGE_KEYS).forEach(k => { const v = localStorage.getItem(k); if (v) data[k] = JSON.parse(v); });
-                navigator.clipboard.writeText(JSON.stringify(data, null, 2)).then(
-                  () => $store.app.showSuccess('localStorage copied to clipboard'),
-                  () => $store.app.showError('Copy failed — check browser permissions')
-                )
-              "
-              class="w-full btn surface py-3 rounded-lg text-text-muted hover:text-accent hover:border-accent transition"
-            >
-              Copy localStorage to Clipboard
-            </button>
-          </div>
+          </section>
 
-          <!-- Danger Zone -->
-          <div class="surface rounded-xl p-6 border-error/50 space-y-4">
-            <h2 class="font-heading text-lg font-semibold text-error">Danger Zone</h2>
-            <button 
-              @click="if(confirm('This will delete ALL your data including decks, cards, and review history. This cannot be undone. Continue?')) { Storage.clearAll(); location.reload(); }"
-              class="w-full btn py-3 rounded-lg border border-error text-error hover:bg-error hover:text-white transition"
-            >
-              Clear All Data
-            </button>
-          </div>
-          
+          <!-- Data -->
+          <section class="space-y-4">
+            <h2 class="font-heading text-xl font-semibold">Données</h2>
+            <div class="rounded-xl border border-border divide-y divide-border bg-surface/60">
+              <div class="p-4 flex items-center justify-between gap-4">
+                <span>
+                  <span class="block">Copier toutes les données</span>
+                  <span class="block text-sm text-text-muted mt-0.5">Paquets, historique et trucs mnémotechniques, en JSON</span>
+                </span>
+                <button
+                  @click="
+                    const data = {};
+                    Object.values(STORAGE_KEYS).forEach(k => { const v = localStorage.getItem(k); if (v) data[k] = JSON.parse(v); });
+                    navigator.clipboard.writeText(JSON.stringify(data, null, 2)).then(
+                      () => $store.app.showSuccess('Données copiées dans le presse-papiers.'),
+                      () => $store.app.showError('Copie impossible : vérifie les permissions du navigateur.')
+                    )
+                  "
+                  class="btn surface shrink-0 px-4 py-2 rounded-lg text-sm"
+                >Copier</button>
+              </div>
+              <div class="p-4 flex items-center justify-between gap-4">
+                <span>
+                  <span class="block text-error">Tout effacer</span>
+                  <span class="block text-sm text-text-muted mt-0.5">Supprime paquets, cartes et historique de cet appareil. Irréversible.</span>
+                </span>
+                <button
+                  @click="if(confirm('Supprimer TOUTES tes données (paquets, cartes, historique, trucs) ? C\'est irréversible.')) { Storage.clearAll(); location.reload(); }"
+                  class="btn shrink-0 px-4 py-2 rounded-lg text-sm border border-error/70 text-error hover:bg-error hover:text-ink"
+                >Effacer</button>
+              </div>
+            </div>
+          </section>
+
         </div>
       </template>
 
       <!-- ADD-DECK VIEW -->
       <template x-if="$store.app.currentView === 'add-deck'">
-        <div class="space-y-8" x-data="{ deckName: '', sheetUrl: '', isAdding: false }">
-          <button
-            @click="$store.app.navigate('home')"
-            class="flex items-center gap-2 text-text-muted hover:text-text-primary transition"
-          >
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-            </svg>
-            Back
-          </button>
-
-          <h1 class="font-heading text-2xl font-bold">Add Deck</h1>
-
-          <div class="surface rounded-xl p-6 space-y-4">
-            <p class="text-text-muted text-sm">
-              Your sheet must be shared as <strong>"Anyone with the link → Viewer"</strong>.
-              In Google Sheets: File → Share → General access → Anyone with the link.
-            </p>
-
-            <div class="space-y-2">
-              <label class="block text-sm font-medium">Deck name</label>
-              <input
-                type="text"
-                x-model="deckName"
-                placeholder="Spanish verbs"
-                class="w-full px-4 py-3 bg-bg border border-border rounded-lg focus:border-accent focus:outline-none transition"
-              >
-            </div>
-
-            <div class="space-y-2">
-              <label class="block text-sm font-medium">Google Sheets URL</label>
-              <input
-                type="url"
-                x-model="sheetUrl"
-                placeholder="https://docs.google.com/spreadsheets/d/..."
-                class="w-full px-4 py-3 bg-bg border border-border rounded-lg focus:border-accent focus:outline-none transition"
-              >
-            </div>
-
+        <div class="space-y-8 max-w-xl" x-data="{ deckName: '', sheetUrl: '', isAdding: false }">
+          <div>
             <button
-              @click="isAdding = true; $store.app.addDeckFromUrl(deckName, sheetUrl).then(r => { if (r.success) { $store.app.showSuccess(r.message); $store.app.navigate('home'); } else { $store.app.showError(r.message); } }).finally(() => isAdding = false)"
+              @click="$store.app.navigate('home')"
+              class="flex items-center gap-1.5 -ml-1 text-text-muted hover:text-text-primary transition"
+            >
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 18l-6-6 6-6"/></svg>
+              Retour
+            </button>
+            <h1 class="font-heading text-3xl font-semibold mt-6">Ajouter un paquet</h1>
+            <p class="text-text-muted mt-2 leading-relaxed">La feuille doit être partagée en lecture&nbsp;: dans Google Sheets, Partager, puis Accès général, «&nbsp;Tous les utilisateurs qui ont le lien&nbsp;».</p>
+          </div>
+
+          <form class="space-y-5"
+            @submit.prevent="if (!deckName || !sheetUrl || isAdding) return; isAdding = true; $store.app.addDeckFromUrl(deckName, sheetUrl).then(r => { if (r.success) { $store.app.showSuccess(r.message); $store.app.navigate('home'); } else { $store.app.showError(r.message); } }).finally(() => isAdding = false)">
+            <div class="space-y-2">
+              <label for="add-name" class="block font-medium">Nom du paquet</label>
+              <input id="add-name" type="text" x-model="deckName" placeholder="Vocabulaire de base"
+                class="w-full px-4 py-3 bg-surface border border-border rounded-xl focus:border-accent focus:outline-none transition">
+            </div>
+            <div class="space-y-2">
+              <label for="add-url" class="block font-medium">Lien de la feuille</label>
+              <input id="add-url" type="url" x-model="sheetUrl" placeholder="https://docs.google.com/spreadsheets/d/…"
+                class="w-full px-4 py-3 bg-surface border border-border rounded-xl focus:border-accent focus:outline-none transition">
+            </div>
+            <button type="submit"
               :disabled="!deckName || !sheetUrl || isAdding"
-              class="w-full btn btn-accent py-3 rounded-lg font-semibold flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+              class="w-full btn btn-accent py-4 rounded-xl font-semibold text-lg flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <template x-if="isAdding">
                 <svg class="spinner w-5 h-5" fill="none" viewBox="0 0 24 24">
-                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
-                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/>
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"/>
+                  <path d="M22 12a10 10 0 0 0-10-10" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
                 </svg>
               </template>
-              <span x-text="isAdding ? 'Adding...' : 'Add Deck'"></span>
+              <span x-text="isAdding ? 'Ajout en cours…' : 'Ajouter le paquet'"></span>
             </button>
-          </div>
+          </form>
 
-          <div class="surface rounded-xl p-6 space-y-4">
-            <h2 class="font-heading font-semibold">Spreadsheet format</h2>
-            <div class="bg-bg rounded-lg p-4 font-mono text-sm overflow-x-auto">
-              <div class="grid grid-cols-3 gap-4 min-w-[400px]">
-                <div class="text-text-muted">Column A (Question)</div>
-                <div class="text-text-muted">Column B (Answer)</div>
-                <div class="text-text-muted">Column C (Example)</div>
-                <div>mesurer</div>
-                <div>medir (-i-)</div>
-                <div class="text-text-muted/70 italic">¿Cuánto mides tú?</div>
-                <div>taille</div>
-                <div>tamaño</div>
-                <div class="text-text-muted/70 italic">Este zapato es de mi tamaño.</div>
-              </div>
+          <section class="space-y-3">
+            <h2 class="font-heading text-xl font-semibold">Format de la feuille</h2>
+            <p class="text-sm text-text-muted leading-relaxed">Colonne A&nbsp;: la question. Colonne B&nbsp;: la réponse. Une ligne d'en-tête est facultative.</p>
+            <div class="rounded-xl border border-border overflow-x-auto">
+              <table class="w-full text-sm min-w-[22rem]">
+                <thead class="text-text-muted text-left">
+                  <tr class="border-b border-border">
+                    <th class="font-normal px-3 py-2 w-8"></th>
+                    <th class="font-normal px-3 py-2">A</th>
+                    <th class="font-normal px-3 py-2">B</th>
+                    <th class="font-normal px-3 py-2">C</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr class="border-b border-border/60">
+                    <td class="px-3 py-2 text-text-muted">1</td>
+                    <td class="px-3 py-2 font-medium">Question</td>
+                    <td class="px-3 py-2 font-medium">Réponse</td>
+                    <td class="px-3 py-2 font-medium">Syllabaire</td>
+                  </tr>
+                  <tr class="border-b border-border/60">
+                    <td class="px-3 py-2 text-text-muted">2</td>
+                    <td class="px-3 py-2">maison</td>
+                    <td class="px-3 py-2">illu</td>
+                    <td class="px-3 py-2 font-syllabic">ᐃᓪᓗ</td>
+                  </tr>
+                  <tr>
+                    <td class="px-3 py-2 text-text-muted">3</td>
+                    <td class="px-3 py-2">eau</td>
+                    <td class="px-3 py-2">imiq</td>
+                    <td class="px-3 py-2 font-syllabic">ᐃᒥᖅ</td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
-            <p class="text-xs text-text-muted mt-2">Optional extra columns, named in the header row: Syllabaire, Glose, Audio (link), Example, Notes, Image (link). Any other named column is shown as-is. Extras appear on the answer side.</p>
-            <p class="text-xs text-text-muted mt-1">Every tab of the spreadsheet is imported. Use one tab per category (e.g. verbes, animaux) to choose what to practice before each session.</p>
-          </div>
-
+            <p class="text-sm text-text-muted leading-relaxed">Colonnes facultatives, nommées dans l'en-tête&nbsp;: Syllabaire, Glose, Audio (lien), Exemple, Notes, Image (lien). Toute autre colonne nommée s'affiche telle quelle au dos de la carte.</p>
+            <p class="text-sm text-text-muted leading-relaxed">Tous les onglets sont importés. Un onglet par catégorie (verbes, animaux…) te permet de choisir quoi pratiquer avant chaque session.</p>
+          </section>
         </div>
       </template>
 
     </main>
 
-    <!-- CATEGORY PICKER -->
+    <!-- SESSION PICKER -->
     <template x-if="$store.app.picker.open">
       <div
-        class="fixed inset-0 bg-bg/80 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-4"
+        class="fixed inset-0 bg-bg/80 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center sm:p-4"
         @click.self="$store.app.closePicker()"
         @keydown.window.escape="$store.app.closePicker()"
       >
-        <div class="surface bg-surface rounded-2xl w-full max-w-md max-h-[85vh] flex flex-col border border-border">
-          <div class="p-5 border-b border-border">
-            <h2 class="font-heading text-xl font-semibold">Nouvelle session</h2>
-            <p class="text-sm text-text-muted mt-1">Choisis comment pratiquer.</p>
+        <div class="bg-surface w-full max-w-md max-h-[90vh] flex flex-col border border-border rounded-t-2xl sm:rounded-2xl shadow-2xl" role="dialog" aria-label="Nouvelle session">
+          <div class="px-5 pt-5 pb-4">
+            <div class="w-10 h-1 rounded-full bg-border mx-auto -mt-1 mb-4 sm:hidden"></div>
+            <h2 class="font-heading text-2xl font-semibold">Nouvelle session</h2>
           </div>
 
-          <div class="px-5 pt-4 space-y-3">
+          <div class="px-5 space-y-5">
             <div>
-              <p class="text-xs text-text-muted uppercase tracking-wider mb-1">Sens</p>
+              <p class="text-sm text-text-muted mb-2">Sens</p>
               <div class="grid grid-cols-2 gap-2">
                 <button type="button" @click="$store.app.picker.direction = 'forward'"
-                  class="px-3 py-2 rounded-lg border text-sm"
-                  :class="$store.app.picker.direction === 'forward' ? 'border-accent text-accent bg-accent/10' : 'border-border text-text-muted'">
-                  Normal <span class="block text-xs opacity-70">colonne A → B</span>
+                  class="choice px-3 py-3 rounded-xl text-left"
+                  :aria-pressed="$store.app.picker.direction === 'forward'">
+                  <span class="block font-medium">Normal</span>
+                  <span class="block text-sm opacity-75">A → B</span>
                 </button>
                 <button type="button" @click="$store.app.picker.direction = 'reverse'"
-                  class="px-3 py-2 rounded-lg border text-sm"
-                  :class="$store.app.picker.direction === 'reverse' ? 'border-accent text-accent bg-accent/10' : 'border-border text-text-muted'">
-                  Inversé <span class="block text-xs opacity-70">colonne B → A</span>
+                  class="choice px-3 py-3 rounded-xl text-left"
+                  :aria-pressed="$store.app.picker.direction === 'reverse'">
+                  <span class="block font-medium">Inversé</span>
+                  <span class="block text-sm opacity-75">B → A</span>
                 </button>
               </div>
             </div>
             <div>
-              <p class="text-xs text-text-muted uppercase tracking-wider mb-1">Réponse</p>
+              <p class="text-sm text-text-muted mb-2">Réponse</p>
               <div class="grid grid-cols-2 gap-2">
                 <button type="button" @click="$store.app.picker.inputMode = 'flip'"
-                  class="px-3 py-2 rounded-lg border text-sm"
-                  :class="$store.app.picker.inputMode === 'flip' ? 'border-accent text-accent bg-accent/10' : 'border-border text-text-muted'">
-                  Retourner
+                  class="choice px-3 py-3 rounded-xl text-left"
+                  :aria-pressed="$store.app.picker.inputMode === 'flip'">
+                  <span class="block font-medium">Retourner</span>
+                  <span class="block text-sm opacity-75">Je me note</span>
                 </button>
                 <button type="button" @click="$store.app.picker.inputMode = 'type'"
-                  class="px-3 py-2 rounded-lg border text-sm"
-                  :class="$store.app.picker.inputMode === 'type' ? 'border-accent text-accent bg-accent/10' : 'border-border text-text-muted'">
-                  Taper ⌨
+                  class="choice px-3 py-3 rounded-xl text-left"
+                  :aria-pressed="$store.app.picker.inputMode === 'type'">
+                  <span class="block font-medium">Taper</span>
+                  <span class="block text-sm opacity-75">Vérifiée pour moi</span>
                 </button>
               </div>
             </div>
           </div>
 
-          <div class="p-3 overflow-y-auto space-y-1" x-show="$store.app.picker.categories.length > 1">
-            <p class="px-3 pt-2 text-xs text-text-muted uppercase tracking-wider">Catégories</p>
-            <label class="flex items-center gap-3 px-3 py-3 rounded-lg cursor-pointer hover:bg-surface-hover">
-              <input type="checkbox" class="w-5 h-5 accent-[#00d4ff]"
-                :checked="$store.app.picker.all"
-                @change="$store.app.togglePickerAll()">
-              <span class="flex-1 font-medium">Toutes les catégories</span>
-              <span class="text-sm text-text-muted" x-text="CardStorage.getByDeck($store.app.picker.deckId).length"></span>
-            </label>
-            <div class="border-t border-border my-1"></div>
-            <template x-for="cat in $store.app.picker.categories" :key="cat.gid">
-              <label
-                class="flex items-center gap-3 px-3 py-3 rounded-lg cursor-pointer hover:bg-surface-hover transition-opacity"
-                :class="{ 'opacity-40': $store.app.picker.all }"
-              >
-                <input type="checkbox" class="w-5 h-5 accent-[#00d4ff]"
-                  :checked="$store.app.picker.all || $store.app.picker.selected.includes(cat.gid)"
-                  @change="$store.app.togglePickerCategory(cat.gid)">
-                <span class="flex-1" x-text="cat.name"></span>
-                <span class="text-sm text-text-muted" x-text="cat.count"></span>
+          <div class="px-5 pt-5 pb-2 overflow-y-auto" x-show="$store.app.picker.categories.length > 1">
+            <p class="text-sm text-text-muted mb-2">Catégories</p>
+            <div class="rounded-xl border border-border divide-y divide-border">
+              <label class="flex items-center gap-3 px-4 py-3 cursor-pointer">
+                <input type="checkbox" class="w-5 h-5 accent-[#e2b84b]"
+                  :checked="$store.app.picker.all"
+                  @change="$store.app.togglePickerAll()">
+                <span class="flex-1 font-medium">Toutes les catégories</span>
+                <span class="text-sm text-text-muted tabular-nums" x-text="CardStorage.getByDeck($store.app.picker.deckId).length"></span>
               </label>
-            </template>
+              <template x-for="cat in $store.app.picker.categories" :key="cat.gid">
+                <label
+                  class="flex items-center gap-3 px-4 py-3 cursor-pointer transition-opacity"
+                  :class="{ 'opacity-40': $store.app.picker.all }"
+                >
+                  <input type="checkbox" class="w-5 h-5 accent-[#e2b84b]"
+                    :checked="$store.app.picker.all || $store.app.picker.selected.includes(cat.gid)"
+                    @change="$store.app.togglePickerCategory(cat.gid)">
+                  <span class="flex-1" x-text="cat.name"></span>
+                  <span class="text-sm text-text-muted tabular-nums" x-text="cat.count"></span>
+                </label>
+              </template>
+            </div>
           </div>
 
-          <div class="p-4 border-t border-border flex gap-3">
+          <div class="p-5 flex gap-3" style="padding-bottom: max(1.25rem, env(safe-area-inset-bottom))">
             <button
               @click="$store.app.closePicker()"
-              class="btn surface flex-1 px-4 py-3 rounded-xl font-heading font-semibold"
-            >Cancel</button>
+              class="btn px-5 py-3.5 rounded-xl text-text-muted hover:text-text-primary"
+            >Annuler</button>
             <button
               @click="$store.app.confirmPicker()"
               :disabled="!$store.app.pickerCanStart()"
-              class="btn btn-accent flex-1 px-4 py-3 rounded-xl font-heading font-semibold disabled:opacity-40"
-              x-text="'Start · ' + $store.app.pickerCardCount() + ' cards'"
+              class="btn btn-accent flex-1 px-4 py-3.5 rounded-xl font-semibold disabled:opacity-40"
+              x-text="'Commencer, ' + $store.app.pickerCardCount() + ' carte' + ($store.app.pickerCardCount() > 1 ? 's' : '')"
             ></button>
           </div>
         </div>
       </div>
     </template>
 
-    <!-- Footer -->
-    <footer class="border-t border-border py-4 text-center text-sm text-text-muted">
-      <p>Flashcards &bull; Spaced Repetition Learning &bull; <span x-text="window.APP_VERSION || 'dev'"></span></p>
+    <footer class="py-6 text-center text-xs text-text-muted/70">
+      <p>Flashcards, répétition espacée. Version <span x-text="window.APP_VERSION || 'dev'"></span></p>
     </footer>
-    
+
   </div>
 
   <!-- Scripts -->
@@ -1209,7 +1178,6 @@
   <script src="js/sheets.js"></script>
   <script src="js/sync.js"></script>
   <script src="js/app.js"></script>
-  
+
 </body>
 </html>
-

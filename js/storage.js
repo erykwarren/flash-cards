@@ -56,7 +56,7 @@ const Storage = {
       localStorage.setItem(key, JSON.stringify(value));
     } catch (error) {
       console.error(`Storage.set error for key ${key}:`, error);
-      throw new Error('Failed to save data. Storage might be full.');
+      throw new Error('Enregistrement impossible : le stockage est peut-être plein.');
     }
   },
 
