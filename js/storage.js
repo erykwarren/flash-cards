@@ -275,7 +275,7 @@ const CardStorage = {
   /**
    * Filterable dimensions of a deck: [{ name, values: [{value, count}] }],
    * in `deck.dimensions` order (then first appearance), values in first
-   * appearance order. Dimensions with fewer than 2 values are omitted.
+   * appearance order ("Catégorie" values in `deck.tabs` order). Dimensions with fewer than 2 values are omitted.
    */
   dimensionValues(deckId) {
     const deck = DeckStorage.getById(deckId);
@@ -289,8 +289,19 @@ const CardStorage = {
     }
     const order = ((deck && deck.dimensions) || []).filter(d => counts.has(d));
     for (const d of counts.keys()) if (!order.includes(d)) order.push(d);
+    // Categories follow the spreadsheet's tab order (unknown names last).
+    const tabNames = ((deck && deck.tabs) || []).map(t => t.name);
+    const rank = v => { const i = tabNames.indexOf(v); return i === -1 ? tabNames.length : i; };
     return order
-      .map(name => ({ name, values: [...counts.get(name)].map(([value, count]) => ({ value, count })) }))
+      .map(name => {
+        let values = [...counts.get(name)].map(([value, count]) => ({ value, count }));
+        if (name === 'Catégorie' && tabNames.length) {
+          values = values.map((v, i) => ({ v, i }))
+            .sort((x, y) => (rank(x.v.value) - rank(y.v.value)) || (x.i - y.i))
+            .map(x => x.v);
+        }
+        return { name, values };
+      })
       .filter(d => d.values.length >= 2);
   },
 

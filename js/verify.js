@@ -986,6 +986,23 @@ window.TESTS.push(async function () {
       CardStorage.getByDeckAndFilters(l, { 'Catégorie': ['Animaux'] }).length, 1);
     VERIFY.assertEqual('legacy: other category excluded',
       CardStorage.getByDeckAndFilters(l, { 'Catégorie': ['Verbes'] }).length, 0);
+
+    // Catégorie values follow deck.tabs, not stored card order.
+    const o = '__verify_facets_taborder__';
+    const decks2 = JSON.parse(localStorage.getItem('flashcards_decks'));
+    decks2.push({ id: o, name: 'O', tabs: [{ gid: '1', name: 'Animaux' }, { gid: '2', name: 'Verbes' }, { gid: '3', name: 'Couleurs' }] });
+    localStorage.setItem('flashcards_decks', JSON.stringify(decks2));
+    const cards2 = JSON.parse(localStorage.getItem('flashcards_cards'));
+    cards2.push(
+      { id: 'ord1', deckId: o, question: 'rouge', answer: 'red', extras: [], categories: ['3'], isArchived: false },
+      { id: 'ord2', deckId: o, question: 'autre', answer: 'other', extras: [], facets: { 'Catégorie': ['Hors onglet'] }, isArchived: false },
+      { id: 'ord3', deckId: o, question: 'manger', answer: 'eat', extras: [], categories: ['2'], isArchived: false },
+      { id: 'ord4', deckId: o, question: 'loup', answer: 'wolf', extras: [], categories: ['1'], isArchived: false }
+    );
+    localStorage.setItem('flashcards_cards', JSON.stringify(cards2));
+    const catDim = CardStorage.dimensionValues(o).find(x => x.name === 'Catégorie');
+    VERIFY.assertEqual('Catégorie values follow deck.tabs order, unknown last',
+      JSON.stringify(catDim && catDim.values.map(v => v.value)), JSON.stringify(['Animaux', 'Verbes', 'Couleurs', 'Hors onglet']));
   } finally {
     keys.forEach((k, i) => saved[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, saved[i]));
   }
