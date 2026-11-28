@@ -475,20 +475,18 @@
                     <template x-if="!($store.session.inputMode === 'type' && !$store.session.isReviewingPast)">
                       <div class="flex gap-3">
                         <button
-                          @click="$store.session.grade(card.id, false)"
+                          @click="$store.session.grade(card.id, false)" aria-label="Raté" title="Raté"
                           class="btn btn-error flex-1 rounded-xl font-semibold flex items-center justify-center gap-2"
                           :class="[$store.session.isPair ? 'py-3' : 'py-4 text-lg', g === true ? 'opacity-30' : '', g === false ? 'ring-2 ring-offset-2 ring-offset-bg ring-error/70' : '']"
                         >
-                          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.25" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 18L18 6M6 6l12 12"/></svg>
-                          Raté
+                          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.25" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M6 18L18 6M6 6l12 12"/></svg>
                         </button>
                         <button
-                          @click="$store.session.grade(card.id, true)"
+                          @click="$store.session.grade(card.id, true)" aria-label="Su" title="Su"
                           class="btn btn-success flex-1 rounded-xl font-semibold flex items-center justify-center gap-2"
                           :class="[$store.session.isPair ? 'py-3' : 'py-4 text-lg', g === false ? 'opacity-30' : '', g === true ? 'ring-2 ring-offset-2 ring-offset-bg ring-success/70' : '']"
                         >
-                          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.25" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                          Su
+                          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.25" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                         </button>
                       </div>
                     </template>
@@ -522,8 +520,8 @@
             <template x-if="$store.session.inputMode === 'flip'">
               <span class="flex gap-5">
                 <span><kbd class="px-1.5 py-0.5 border border-border rounded">Espace</kbd> retourner</span>
-                <span><kbd class="px-1.5 py-0.5 border border-border rounded">Entrée</kbd> su</span>
-                <span><kbd class="px-1.5 py-0.5 border border-border rounded">X</kbd> raté</span>
+                <span><kbd class="px-1.5 py-0.5 border border-border rounded">Entrée</kbd> ✓</span>
+                <span><kbd class="px-1.5 py-0.5 border border-border rounded">X</kbd> ✗</span>
               </span>
             </template>
             <template x-if="$store.session.inputMode === 'type'">
