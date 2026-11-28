@@ -151,6 +151,83 @@ const DeckStorage = {
     Storage.set(STORAGE_KEYS.DECKS, filtered);
     // Also archive all cards in this deck
     CardStorage.archiveByDeck(id);
+  },
+
+  /** Name of a deck tab by gid (the gid itself when the tab is unknown). */
+  tabName(deck, gid) {
+    const t = ((deck && deck.tabs) || []).find(x => x.gid === gid);
+    return t ? t.name : gid;
+  },
+
+  /**
+   * Last session-picker filters of a deck: `lastFilters`, or for decks saved
+   * before facets, `lastCategories` (tab gids) read as the "Catégorie"
+   * dimension. null = everything.
+   * @returns {Object<string, string[]|null>|null}
+   */
+  lastFilters(deck) {
+    if (!deck) return null;
+    if (deck.lastFilters !== undefined) return deck.lastFilters;
+    if (Array.isArray(deck.lastCategories) && deck.lastCategories.length) {
+      return { 'Catégorie': deck.lastCategories.map(g => this.tabName(deck, g)) };
+    }
+    return null;
+  }
+};
+
+/**
+ * Session picker filter state, one entry per dimension:
+ * `{ name, values: [{value, count}], all, selected: string[] }`.
+ * Pure helpers; the Alpine store in app.js holds the array.
+ */
+const PickerFilters = {
+  /**
+   * Picker rows from `CardStorage.dimensionValues` output, preselected from
+   * `last` (`{[dim]: string[] | null}`). Values no longer in the deck are
+   * dropped; a dimension left with nothing selected falls back to "all".
+   */
+  init(dimensions, last) {
+    return dimensions.map(d => {
+      const known = new Set(d.values.map(v => v.value));
+      const prev = last && Array.isArray(last[d.name]) ? last[d.name].filter(v => known.has(v)) : [];
+      return { name: d.name, values: d.values, all: prev.length === 0, selected: prev };
+    });
+  },
+
+  toggleAll(dims, name) {
+    const d = dims.find(x => x.name === name);
+    if (d) d.all = !d.all;
+  },
+
+  /** Ticking a value while "Tous" is on switches to just that value. */
+  toggleValue(dims, name, value) {
+    const d = dims.find(x => x.name === name);
+    if (!d) return;
+    if (d.all) {
+      d.all = false;
+      d.selected = [value];
+      return;
+    }
+    d.selected = d.selected.includes(value) ? d.selected.filter(v => v !== value) : [...d.selected, value];
+  },
+
+  /** Card filters (`{[dim]: values}`), or null when every dimension is "all". */
+  filters(dims) {
+    const out = {};
+    for (const d of dims) if (!d.all) out[d.name] = [...d.selected];
+    return Object.keys(out).length ? out : null;
+  },
+
+  /** False when a restricted dimension has nothing selected. */
+  canStart(dims) {
+    return dims.every(d => d.all || d.selected.length > 0);
+  },
+
+  /** What to persist as `deck.lastFilters`: every shown dimension, null = all. */
+  toLast(dims) {
+    const out = {};
+    for (const d of dims) out[d.name] = d.all ? null : [...d.selected];
+    return out;
   }
 };
 
@@ -175,12 +252,7 @@ const CardStorage = {
   facetsOf(card, deck) {
     if (card.facets) return card.facets;
     if (!card.categories) return {};
-    const tabs = (deck && deck.tabs) || [];
-    const names = card.categories.map(gid => {
-      const t = tabs.find(x => x.gid === gid);
-      return t ? t.name : gid;
-    });
-    return { 'Catégorie': names };
+    return { 'Catégorie': card.categories.map(gid => DeckStorage.tabName(deck, gid)) };
   },
 
   /**
@@ -613,6 +685,7 @@ const MnemonicStorage = {
 window.Storage = Storage;
 window.DeckStorage = DeckStorage;
 window.CardStorage = CardStorage;
+window.PickerFilters = PickerFilters;
 window.ReviewStorage = ReviewStorage;
 window.SettingsStorage = SettingsStorage;
 window.MnemonicStorage = MnemonicStorage;

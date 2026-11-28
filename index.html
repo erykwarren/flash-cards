@@ -1119,29 +1119,33 @@
             </div>
           </div>
 
-          <div class="px-5 pt-5 pb-2 overflow-y-auto" x-show="$store.app.picker.categories.length > 1">
-            <p class="text-sm text-text-muted mb-2">Catégories</p>
-            <div class="rounded-xl border border-border divide-y divide-border">
-              <label class="flex items-center gap-3 px-4 py-3 cursor-pointer">
-                <input type="checkbox" class="w-5 h-5 accent-[#c9ae78]"
-                  :checked="$store.app.picker.all"
-                  @change="$store.app.togglePickerAll()">
-                <span class="flex-1 font-medium">Toutes les catégories</span>
-                <span class="text-sm text-text-muted tabular-nums" x-text="CardStorage.getByDeck($store.app.picker.deckId).length"></span>
-              </label>
-              <template x-for="cat in $store.app.picker.categories" :key="cat.gid">
-                <label
-                  class="flex items-center gap-3 px-4 py-3 cursor-pointer transition-opacity"
-                  :class="{ 'opacity-40': $store.app.picker.all }"
-                >
-                  <input type="checkbox" class="w-5 h-5 accent-[#c9ae78]"
-                    :checked="$store.app.picker.all || $store.app.picker.selected.includes(cat.gid)"
-                    @change="$store.app.togglePickerCategory(cat.gid)">
-                  <span class="flex-1" x-text="cat.name"></span>
-                  <span class="text-sm text-text-muted tabular-nums" x-text="cat.count"></span>
-                </label>
-              </template>
-            </div>
+          <div class="px-5 pt-5 pb-2 overflow-y-auto space-y-5" x-show="$store.app.picker.dims.length > 0">
+            <template x-for="dim in $store.app.picker.dims" :key="dim.name">
+              <div>
+                <p class="text-sm text-text-muted mb-2" x-text="dim.name"></p>
+                <div class="rounded-xl border border-border divide-y divide-border">
+                  <label class="flex items-center gap-3 px-4 py-3 cursor-pointer">
+                    <input type="checkbox" class="w-5 h-5 accent-[#c9ae78]"
+                      :checked="dim.all"
+                      @change="$store.app.togglePickerAll(dim.name)">
+                    <span class="flex-1 font-medium">Tous</span>
+                    <span class="text-sm text-text-muted tabular-nums" x-text="CardStorage.getByDeck($store.app.picker.deckId).length"></span>
+                  </label>
+                  <template x-for="v in dim.values" :key="v.value">
+                    <label
+                      class="flex items-center gap-3 px-4 py-3 cursor-pointer transition-opacity"
+                      :class="{ 'opacity-40': dim.all }"
+                    >
+                      <input type="checkbox" class="w-5 h-5 accent-[#c9ae78]"
+                        :checked="dim.all || dim.selected.includes(v.value)"
+                        @change="$store.app.togglePickerValue(dim.name, v.value)">
+                      <span class="flex-1" x-text="v.value"></span>
+                      <span class="text-sm text-text-muted tabular-nums" x-text="v.count"></span>
+                    </label>
+                  </template>
+                </div>
+              </div>
+            </template>
           </div>
 
           <div class="p-5 flex gap-3" style="padding-bottom: max(1.25rem, env(safe-area-inset-bottom))">

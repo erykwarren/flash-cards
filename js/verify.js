@@ -990,3 +990,52 @@ window.TESTS.push(async function () {
     keys.forEach((k, i) => saved[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, saved[i]));
   }
 });
+
+// ---- Session picker: one filter row per dimension ----
+window.TESTS.push(async function () {
+  VERIFY.group('picker filters');
+  const eq = (label, a, b) => VERIFY.assertEqual(label, JSON.stringify(a), JSON.stringify(b));
+  const dimsIn = [
+    { name: 'Leçon', values: [{ value: '2', count: 3 }, { value: '4', count: 2 }] },
+    { name: 'Thème', values: [{ value: 'famille', count: 4 }, { value: 'nature', count: 1 }] }
+  ];
+  const fresh = PickerFilters.init(dimsIn, null);
+  eq('no last filters → every dim all', fresh.map(d => d.all), [true, true]);
+  VERIFY.assertEqual('all → filters null', PickerFilters.filters(fresh), null);
+  VERIFY.assert('all → can start', PickerFilters.canStart(fresh));
+
+  PickerFilters.toggleValue(fresh, 'Leçon', '4');
+  eq('ticking a value under Tous selects just it',
+    PickerFilters.filters(fresh), { 'Leçon': ['4'] });
+  PickerFilters.toggleValue(fresh, 'Leçon', '2');
+  eq('second value added', fresh[0].selected, ['4', '2']);
+  PickerFilters.toggleValue(fresh, 'Leçon', '4');
+  PickerFilters.toggleValue(fresh, 'Leçon', '2');
+  VERIFY.assert('restricted dim with nothing selected → cannot start', !PickerFilters.canStart(fresh));
+  PickerFilters.toggleAll(fresh, 'Leçon');
+  VERIFY.assert('Tous again → can start', PickerFilters.canStart(fresh));
+
+  const two = PickerFilters.init(dimsIn, null);
+  PickerFilters.toggleValue(two, 'Leçon', '4');
+  PickerFilters.toggleValue(two, 'Thème', 'nature');
+  eq('two dims → both in filters',
+    PickerFilters.filters(two), { 'Leçon': ['4'], 'Thème': ['nature'] });
+  eq('toLast keeps null for all dims',
+    PickerFilters.toLast(PickerFilters.init(dimsIn, { 'Leçon': ['2'] })), { 'Leçon': ['2'], 'Thème': null });
+
+  const restored = PickerFilters.init(dimsIn, { 'Leçon': ['4', 'gone'], 'Thème': null, 'Autre': ['x'] });
+  eq('restore: unknown values dropped', restored[0].selected, ['4']);
+  VERIFY.assertEqual('restore: null dim is all', restored[1].all, true);
+  VERIFY.assertEqual('restore: only vanished values → all',
+    PickerFilters.init(dimsIn, { 'Leçon': ['gone'] })[0].all, true);
+
+  const legacy = { tabs: [{ gid: '0', name: 'Animaux' }, { gid: '7', name: 'Verbes' }], lastCategories: ['7', '99'] };
+  VERIFY.assertEqual('tabName', DeckStorage.tabName(legacy, '7'), 'Verbes');
+  VERIFY.assertEqual('tabName unknown → gid', DeckStorage.tabName(legacy, '99'), '99');
+  eq('legacy lastCategories → Catégorie names',
+    DeckStorage.lastFilters(legacy), { 'Catégorie': ['Verbes', '99'] });
+  VERIFY.assertEqual('legacy lastCategories null → all',
+    DeckStorage.lastFilters({ tabs: [], lastCategories: null }), null);
+  eq('lastFilters wins over lastCategories',
+    DeckStorage.lastFilters({ ...legacy, lastFilters: { 'Catégorie': null } }), { 'Catégorie': null });
+});
