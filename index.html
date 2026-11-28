@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="Flashcards — apprendre par répétition espacée">
-  <meta name="theme-color" content="#0f1a24">
+  <meta name="theme-color" content="#161d24">
   <meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="pragma" content="no-cache">
 
@@ -27,22 +27,22 @@
       theme: {
         extend: {
           colors: {
-            bg: '#0f1a24',
-            surface: '#172430',
-            'surface-hover': '#1f303e',
-            accent: '#e2b84b',
-            success: '#7cc29a',
-            error: '#e0657f',
-            'text-primary': '#e4eaec',
-            'text-muted': '#8ea0ad',
-            border: '#2a3c4b',
-            // On the snow-white card faces
-            snow: '#eef2f1',
-            ink: '#15212b',
-            'ink-muted': '#5d6c77',
-            'ok-ink': '#2c7a52',
-            'bad-ink': '#b3304f',
-            'hint-ink': '#1e5f8a',
+            bg: '#161d24',
+            surface: '#1c242d',
+            'surface-hover': '#232d37',
+            accent: '#c9ae78',
+            success: '#8cbc9c',
+            error: '#d48a93',
+            'text-primary': '#d5dbe0',
+            'text-muted': '#8a96a1',
+            border: '#2c3743',
+            // On the card faces (one elevation step above the page)
+            face: '#252f3a',
+            ink: '#dde3e7',
+            'ink-muted': '#949fa9',
+            'ok-ink': '#9ccaa9',
+            'bad-ink': '#e09aa2',
+            'hint-ink': '#93b9d4',
           },
           fontFamily: {
             sans: ['Instrument Sans', 'system-ui', 'sans-serif'],
@@ -106,9 +106,9 @@
       <div class="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between">
         <button @click="$store.app.navigate('home')" class="flex items-center gap-2.5 rounded-lg -ml-1 px-1 py-1">
           <svg class="w-7 h-7" viewBox="0 0 32 32" aria-hidden="true">
-            <rect x="7" y="4" width="20" height="14" rx="2.5" fill="#2a3c4b" transform="rotate(-8 17 11)"/>
-            <rect x="4" y="11" width="22" height="16" rx="2.5" fill="#eef2f1"/>
-            <line x1="7" y1="16" x2="23" y2="16" stroke="#d9737a" stroke-width="1.5"/>
+            <rect x="7" y="4" width="20" height="14" rx="2.5" fill="#3a4654" transform="rotate(-8 17 11)"/>
+            <rect x="4" y="11" width="22" height="16" rx="2.5" fill="#2f3a46"/>
+            <line x1="7" y1="16" x2="23" y2="16" stroke="#b97a80" stroke-width="1.5"/>
           </svg>
           <span class="font-heading text-lg font-semibold tracking-tight">Flashcards</span>
         </button>
@@ -334,7 +334,7 @@
                               <span x-data="audioButton(u)">
                                 <button x-show="!failed" type="button" @mousedown.prevent @click.stop="play(); $el.blur()"
                                   class="w-10 h-10 grid place-items-center rounded-full border border-ink/15 hover:border-ink/40 transition-colors"
-                                  :class="playing && 'bg-ink text-snow border-ink'" aria-label="Écouter">
+                                  :class="playing && 'bg-accent/15 text-accent border-accent/60'" aria-label="Écouter">
                                   <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linejoin="round" d="M4 10v4h3l5 4V6L7 10H4z"/><path stroke-linecap="round" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>
                                 </button>
                                 <a x-show="failed" :href="url" target="_blank" rel="noopener" @click.stop
@@ -353,7 +353,7 @@
                               x-init="if ($store.session.item.cards[0].id === card.id) $nextTick(() => $el.focus())"
                               autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" :enterkeyhint="$store.session.item.cards.length > 1 ? 'next' : 'done'"
                               placeholder="Ta réponse…"
-                              class="w-full px-4 py-3 bg-white border border-ink/20 rounded-xl text-ink text-lg placeholder:text-ink-muted/70 focus:border-ink focus:outline-none text-center">
+                              class="w-full px-4 py-3 bg-bg/50 border border-ink/20 rounded-xl text-ink text-lg placeholder:text-ink-muted focus:border-ink focus:outline-none text-center">
                           </form>
                         </template>
                         <template x-if="$store.session.inputMode === 'flip'">
@@ -379,7 +379,7 @@
                                 <span x-data="audioButton(u)">
                                   <button x-show="!failed" type="button" @mousedown.prevent @click.stop="play(); $el.blur()"
                                     class="w-10 h-10 grid place-items-center rounded-full border border-ink/15 hover:border-ink/40 transition-colors"
-                                    :class="playing && 'bg-ink text-snow border-ink'" aria-label="Écouter">
+                                    :class="playing && 'bg-accent/15 text-accent border-accent/60'" aria-label="Écouter">
                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linejoin="round" d="M4 10v4h3l5 4V6L7 10H4z"/><path stroke-linecap="round" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>
                                   </button>
                                   <a x-show="failed" :href="url" target="_blank" rel="noopener" @click.stop
@@ -427,7 +427,7 @@
                         <!-- Personal mnemonic -->
                         <div class="mt-auto pt-4" x-data="mnemonic(card)" @click.stop>
                           <template x-if="!editing && text">
-                            <button type="button" @click="edit()" class="w-full text-left rounded-lg bg-[#f6e7bd] px-3 py-2 text-sm leading-relaxed">
+                            <button type="button" @click="edit()" class="w-full text-left rounded-lg bg-accent/15 px-3 py-2 text-sm leading-relaxed">
                               <span class="whitespace-pre-line break-words" x-text="text"></span>
                             </button>
                           </template>
@@ -440,10 +440,10 @@
                                 @keydown.enter.prevent="if (!$event.shiftKey) save()"
                                 @keydown.escape.prevent.stop="cancel()"
                                 placeholder="Ton truc mnémotechnique…"
-                                class="w-full px-3 py-2 bg-white border border-ink/20 rounded-lg text-ink focus:border-ink focus:outline-none text-sm"></textarea>
+                                class="w-full px-3 py-2 bg-bg/50 border border-ink/20 rounded-lg text-ink focus:border-ink focus:outline-none text-sm"></textarea>
                               <div class="flex gap-2 justify-end text-sm">
                                 <button type="button" @click="cancel()" class="px-3 py-1.5 text-ink-muted">Annuler</button>
-                                <button type="button" @click="save()" class="px-3 py-1.5 rounded-lg bg-ink text-snow font-semibold">Enregistrer</button>
+                                <button type="button" @click="save()" class="px-3 py-1.5 rounded-lg btn-accent font-semibold">Enregistrer</button>
                               </div>
                             </div>
                           </template>
@@ -477,7 +477,7 @@
                         <button
                           @click="$store.session.grade(card.id, false)"
                           class="btn btn-error flex-1 rounded-xl font-semibold flex items-center justify-center gap-2"
-                          :class="[$store.session.isPair ? 'py-3' : 'py-4 text-lg', g === true ? 'opacity-30' : '', g === false ? 'ring-2 ring-offset-2 ring-offset-bg ring-error' : '']"
+                          :class="[$store.session.isPair ? 'py-3' : 'py-4 text-lg', g === true ? 'opacity-30' : '', g === false ? 'ring-2 ring-offset-2 ring-offset-bg ring-error/70' : '']"
                         >
                           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.25" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 18L18 6M6 6l12 12"/></svg>
                           Raté
@@ -485,7 +485,7 @@
                         <button
                           @click="$store.session.grade(card.id, true)"
                           class="btn btn-success flex-1 rounded-xl font-semibold flex items-center justify-center gap-2"
-                          :class="[$store.session.isPair ? 'py-3' : 'py-4 text-lg', g === false ? 'opacity-30' : '', g === true ? 'ring-2 ring-offset-2 ring-offset-bg ring-success' : '']"
+                          :class="[$store.session.isPair ? 'py-3' : 'py-4 text-lg', g === false ? 'opacity-30' : '', g === true ? 'ring-2 ring-offset-2 ring-offset-bg ring-success/70' : '']"
                         >
                           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.25" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                           Su
@@ -668,7 +668,7 @@
             <div class="space-y-8 max-w-xl" x-data="{ card: $store.stats.selectedCard }">
 
               <!-- The card itself, as an open entry -->
-              <div class="rounded-2xl bg-snow text-ink p-6 shadow-xl" x-data="{ get x() { return CardExtras.layout(card) } }">
+              <div class="rounded-2xl bg-face text-ink p-6 shadow-xl" x-data="{ get x() { return CardExtras.layout(card) } }">
                 <p class="text-sm text-ink-muted">Question</p>
                 <p class="word mt-0.5 whitespace-pre-line break-words" :class="wordSize(card.question, true)" x-text="card.question"></p>
                 <div class="entry-head mt-4 pt-4 border-t border-ink/10">
@@ -686,7 +686,7 @@
                         <span x-data="audioButton(u)">
                           <button x-show="!failed" type="button" @mousedown.prevent @click.stop="play(); $el.blur()"
                             class="w-10 h-10 grid place-items-center rounded-full border border-ink/15 hover:border-ink/40 transition-colors"
-                            :class="playing && 'bg-ink text-snow border-ink'" aria-label="Écouter">
+                            :class="playing && 'bg-accent/15 text-accent border-accent/60'" aria-label="Écouter">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linejoin="round" d="M4 10v4h3l5 4V6L7 10H4z"/><path stroke-linecap="round" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>
                           </button>
                           <a x-show="failed" :href="url" target="_blank" rel="noopener" @click.stop
@@ -715,7 +715,7 @@
 
                 <div class="mt-5" x-data="mnemonic(card)" @click.stop>
                   <template x-if="!editing && text">
-                    <button type="button" @click="edit()" class="w-full text-left rounded-lg bg-[#f6e7bd] px-3 py-2 text-sm leading-relaxed">
+                    <button type="button" @click="edit()" class="w-full text-left rounded-lg bg-accent/15 px-3 py-2 text-sm leading-relaxed">
                       <span class="whitespace-pre-line break-words" x-text="text"></span>
                     </button>
                   </template>
@@ -727,10 +727,10 @@
                       <textarea x-model="draft" rows="2" x-init="$nextTick(() => $el.focus())"
                         @keydown.enter.prevent="if (!$event.shiftKey) save()"
                         placeholder="Ton truc mnémotechnique…"
-                        class="w-full px-3 py-2 bg-white border border-ink/20 rounded-lg text-ink focus:border-ink focus:outline-none text-sm"></textarea>
+                        class="w-full px-3 py-2 bg-bg/50 border border-ink/20 rounded-lg text-ink focus:border-ink focus:outline-none text-sm"></textarea>
                       <div class="flex gap-2 justify-end text-sm">
                         <button type="button" @click="cancel()" class="px-3 py-1.5 text-ink-muted">Annuler</button>
-                        <button type="button" @click="save()" class="px-3 py-1.5 rounded-lg bg-ink text-snow font-semibold">Enregistrer</button>
+                        <button type="button" @click="save()" class="px-3 py-1.5 rounded-lg btn-accent font-semibold">Enregistrer</button>
                       </div>
                     </div>
                   </template>
@@ -808,7 +808,7 @@
                   <span class="block">Grouper les mots qui se ressemblent</span>
                   <span class="block text-sm text-text-muted mt-0.5">Par exemple ivvili et ivvilu, côte à côte</span>
                 </span>
-                <input type="checkbox" class="w-5 h-5 shrink-0 accent-[#e2b84b]"
+                <input type="checkbox" class="w-5 h-5 shrink-0 accent-[#c9ae78]"
                   :checked="$store.settings.values.groupSimilar"
                   @change="$store.settings.setFlag('groupSimilar', $event.target.checked)">
               </label>
@@ -817,7 +817,7 @@
                   <span class="block">Ignorer les accents dans les réponses tapées</span>
                   <span class="block text-sm text-text-muted mt-0.5">« beluga » accepté pour « béluga »</span>
                 </span>
-                <input type="checkbox" class="w-5 h-5 shrink-0 accent-[#e2b84b]"
+                <input type="checkbox" class="w-5 h-5 shrink-0 accent-[#c9ae78]"
                   :checked="$store.settings.values.ignoreAccents"
                   @change="$store.settings.setFlag('ignoreAccents', $event.target.checked)">
               </label>
@@ -1125,7 +1125,7 @@
             <p class="text-sm text-text-muted mb-2">Catégories</p>
             <div class="rounded-xl border border-border divide-y divide-border">
               <label class="flex items-center gap-3 px-4 py-3 cursor-pointer">
-                <input type="checkbox" class="w-5 h-5 accent-[#e2b84b]"
+                <input type="checkbox" class="w-5 h-5 accent-[#c9ae78]"
                   :checked="$store.app.picker.all"
                   @change="$store.app.togglePickerAll()">
                 <span class="flex-1 font-medium">Toutes les catégories</span>
@@ -1136,7 +1136,7 @@
                   class="flex items-center gap-3 px-4 py-3 cursor-pointer transition-opacity"
                   :class="{ 'opacity-40': $store.app.picker.all }"
                 >
-                  <input type="checkbox" class="w-5 h-5 accent-[#e2b84b]"
+                  <input type="checkbox" class="w-5 h-5 accent-[#c9ae78]"
                     :checked="$store.app.picker.all || $store.app.picker.selected.includes(cat.gid)"
                     @change="$store.app.togglePickerCategory(cat.gid)">
                   <span class="flex-1" x-text="cat.name"></span>
