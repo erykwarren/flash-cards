@@ -483,37 +483,42 @@ window.TESTS.push(async function () {
     VERIFY.assertEqual('keeps all 3 tabs (incl. empty)', r.tabs.length, 3);
     VERIFY.assertEqual('merges duplicate word → 3 cards', r.cards.length, 3);
     const loup = r.cards.find(c => c.question === 'loup');
-    VERIFY.assertEqual('duplicate word is in both categories', loup.categories.join(','), '0,7');
+    VERIFY.assertEqual('duplicate word is in both categories',
+      [...loup.facets['Catégorie']].sort().join(','), 'animaux,verbes');
     VERIFY.assertEqual('duplicate word picks up example', loup.extras[0].value, 'ex');
+    VERIFY.assertEqual('tabs are the only dimension', JSON.stringify(r.dimensions), JSON.stringify(['Catégorie']));
+    VERIFY.assertEqual('no categories field', 'categories' in loup, false);
 
     const deckId = '__verify_cat_deck__';
     localStorage.setItem('flashcards_cards', JSON.stringify([]));
     await CardStorage.syncCards(deckId, r.cards);
-    VERIFY.assertEqual('all categories → 3 cards',
-      CardStorage.getByDeckAndCategories(deckId, null).length, 3);
-    VERIFY.assertEqual('verbes only → 2 cards',
-      CardStorage.getByDeckAndCategories(deckId, ['0']).length, 2);
-    VERIFY.assertEqual('animaux only → 2 cards',
-      CardStorage.getByDeckAndCategories(deckId, ['7']).length, 2);
 
-    // Move "mordre" from verbes to animaux: same card id, history kept, category updated.
+    // Move "mordre" from verbes to animaux: same card id, history kept.
     const mangerId = await generateCardId(deckId, 'mordre', 'to bite');
-    const moved = r.cards.map(c => c.question === 'mordre' ? { ...c, categories: ['7'] } : c);
+    const moved = r.cards.map(c => c.question === 'mordre' ? { ...c, facets: { 'Catégorie': ['animaux'] } } : c);
     const s = await CardStorage.syncCards(deckId, moved);
     VERIFY.assertEqual('moving a word archives nothing', s.archived, 0);
-    VERIFY.assertEqual('moved word now in animaux',
-      CardStorage.getById(mangerId).categories.join(','), '7');
-    VERIFY.assertEqual('animaux now → 3 cards',
-      CardStorage.getByDeckAndCategories(deckId, ['7']).length, 3);
+    VERIFY.assert('moved word keeps its card', CardStorage.getById(mangerId) && !CardStorage.getById(mangerId).isArchived);
 
-    for (let i = 0; i < 30; i++) {
-      const pick = Scheduler.pickNextCard(deckId, { categories: ['0'] });
-      if (!pick || !pick.categories.includes('0')) {
-        VERIFY.assert('pickNextCard respects categories', false, pick && pick.question);
-        break;
-      }
-      if (i === 29) VERIFY.assert('pickNextCard respects categories', true);
-    }
+    // Structured sheet: only #Type tabs make cards; tabs are not a dimension.
+    window.fetch = async (url) => {
+      const structured = {
+        htmlview:
+          'items.push({name: "Mots", pageUrl: "u", gid: "0",initialSheet: true});' +
+          'items.push({name: "Ancien", pageUrl: "u", gid: "5",initialSheet: false});',
+        '0': 'Français,Inuktitut,#Type,De,Glose,#Leçon\ncelui-ci,una,mot,,ABS.S,2\nceux-ci,ukua,forme,una,ABS.DP,4\n',
+        '5': 'Français,Inuktitut\nchien,qimmiq\n'
+      };
+      const key = url.endsWith('/htmlview') ? 'htmlview' : url.match(/gid=(\d+)/)[1];
+      return new Response(structured[key], { status: 200 });
+    };
+    const st = await SheetsService.fetchSpreadsheet('SHEET');
+    VERIFY.assert('structured fetch succeeds', st.success, st.error);
+    VERIFY.assertEqual('tab without #Type skipped', st.cards.map(c => c.answer).join(','), 'una,ukua');
+    VERIFY.assertEqual('dimensions in column order', JSON.stringify(st.dimensions), JSON.stringify(['Type', 'Leçon']));
+    VERIFY.assertEqual('no Catégorie facet', 'Catégorie' in st.cards[0].facets, false);
+    VERIFY.assertEqual('family built on fetch', st.cards[1].family && st.cards[1].family.base, 'una');
+    VERIFY.assertEqual('both tabs still listed', st.tabs.length, 2);
 
     // A failing (non-empty) tab fails the whole fetch, so sync never archives on partial data.
     window.fetch = async (url) => {
@@ -787,4 +792,104 @@ window.TESTS.push(function () {
   VERIFY.assertEqual('spanish: no facets', j(s[0].facets), '{}');
   VERIFY.assertEqual('spanish: type mot', s[0].type, 'mot');
   VERIFY.assertEqual('spanish: extras unchanged (legacy header rule, label Example)', j(s[0].extras), j([{ kind: 'example', label: 'Example', value: '¿Cuánto?' }]));
+});
+
+// ---- Families: forms, phrases, grouped cards ----
+window.TESTS.push(function () {
+  VERIFY.group('families');
+  const j = JSON.stringify;
+  const row = (question, answer, o = {}) => ({
+    question, answer,
+    extras: o.gloss ? [{ kind: 'gloss', label: 'Glose', value: o.gloss }] : [],
+    facets: o.facets || {},
+    type: o.type || 'mot',
+    of: o.of || '',
+    group: o.group || ''
+  });
+
+  VERIFY.assertEqual('parseGloss ABS.DP', j(Families.parseGloss('ABS.DP')), j({ kase: 'ABS', number: 'DP' }));
+  VERIFY.assertEqual('parseGloss one token → null', Families.parseGloss('terminaison'), null);
+  VERIFY.assertEqual('parseGloss empty token → null', Families.parseGloss('ABS.'), null);
+  VERIFY.assertEqual('matchKey ignores case/accents', Families.matchKey(' Ûna '), 'una');
+
+  // Forms resolve to their base; paradigm on every card of the family.
+  const fam = Families.buildCards([
+    row('celui-ci', 'una', { gloss: 'ABS.S' }),
+    row('ceux-ci', 'ukua', { type: 'forme', of: 'una', gloss: 'ABS.DP' }),
+    row('celui-là', 'taanna')
+  ]);
+  VERIFY.assertEqual('family: 3 cards', fam.length, 3);
+  const una = fam.find(c => c.answer === 'una') || {};
+  const ukua = fam.find(c => c.answer === 'ukua') || {};
+  const taanna = fam.find(c => c.answer === 'taanna') || {};
+  VERIFY.assertEqual('form base', ukua.family && ukua.family.base, 'una');
+  VERIFY.assertEqual('form baseMeaning', ukua.family && ukua.family.baseMeaning, 'celui-ci');
+  VERIFY.assertEqual('form gloss', ukua.family && ukua.family.gloss, 'ABS.DP');
+  VERIFY.assertEqual('base has no family field', 'family' in una, false);
+  VERIFY.assertEqual('base paradigm cells', j(una.paradigm && una.paradigm.cells.ABS), j({ S: 'una', DP: 'ukua' }));
+  VERIFY.assertEqual('form paradigm cells', j(ukua.paradigm && ukua.paradigm.cells.ABS), j({ S: 'una', DP: 'ukua' }));
+  VERIFY.assertEqual('paradigm numbers', j(ukua.paradigm && ukua.paradigm.numbers), j(['S', 'DP']));
+  VERIFY.assertEqual('paradigm cases', j(ukua.paradigm && ukua.paradigm.cases), j(['ABS']));
+  VERIFY.assertEqual('form highlight', j(ukua.paradigm && ukua.paradigm.highlight), j(['ABS.DP']));
+  VERIFY.assertEqual('base highlight', j(una.paradigm && una.paradigm.highlight), j(['ABS.S']));
+  VERIFY.assertEqual('lone word: no paradigm', 'paradigm' in taanna, false);
+  VERIFY.assertEqual('form card keeps its own text', ukua.question + '|' + ukua.type, 'ceux-ci|forme');
+
+  // Rows of one family sharing Carte → one grouped card.
+  const grp = Families.buildCards([
+    row('celui-ci', 'una', { gloss: 'ABS.S', group: 'abs', facets: { 'Leçon': ['2'] } }),
+    row('ceux-ci', 'ukua', { type: 'forme', of: 'una', gloss: 'ABS.DP', group: 'abs', facets: { 'Leçon': ['4'] } }),
+    row('celui-là', 'taanna')
+  ]);
+  VERIFY.assertEqual('group: 2 cards', grp.length, 2);
+  const g = grp.find(c => c.items) || {};
+  VERIFY.assertEqual('group items answers', j((g.items || []).map(i => i.answer)), j(['una', 'ukua']));
+  VERIFY.assertEqual('group items glosses', j((g.items || []).map(i => i.gloss)), j(['ABS.S', 'ABS.DP']));
+  VERIFY.assertEqual('group idKey', j(g.idKey), j({ question: 'una|group', answer: 'abs' }));
+  VERIFY.assertEqual('group facets union', j([...((g.facets || {})['Leçon'] || [])].sort()), j(['2', '4']));
+  VERIFY.assertEqual('group question', g.question, 'celui-ci / ceux-ci');
+  VERIFY.assertEqual('group answer', g.answer, 'una / ukua');
+  VERIFY.assertEqual('group type', g.type, 'forme');
+  VERIFY.assertEqual('group extras empty', j(g.extras), '[]');
+  VERIFY.assertEqual('group highlight', j(g.paradigm && g.paradigm.highlight), j(['ABS.S', 'ABS.DP']));
+  VERIFY.assertEqual('taanna still alone', grp.some(c => c.answer === 'taanna' && !c.items), true);
+
+  // Phrase components.
+  const ph = Families.buildCards([
+    row('celui-là', 'taanna'),
+    row('chien', 'qimmiq'),
+    row('ce chien-là est blanc', 'taanna qimmiq qakurtaq', { type: 'phrase', of: 'taanna + qimmiq + nope' })
+  ]);
+  const phrase = ph.find(c => c.type === 'phrase') || {};
+  VERIFY.assertEqual('phrase components', j(phrase.components), j([
+    { text: 'taanna', meaning: 'celui-là' }, { text: 'qimmiq', meaning: 'chien' }, { text: 'nope', meaning: null }
+  ]));
+  VERIFY.assertEqual('phrase: no family', 'family' in phrase, false);
+
+  // Homographs: mot preferred, case-insensitive.
+  const homo = Families.buildCards([
+    row('une phrase', 'una', { type: 'phrase' }),
+    row('celui-ci', 'una'),
+    row('ceux-ci', 'ukua', { type: 'forme', of: 'Una', gloss: 'ABS.DP' })
+  ]);
+  const hf = homo.find(c => c.answer === 'ukua') || {};
+  VERIFY.assertEqual('homograph: mot preferred', hf.family && hf.family.baseMeaning, 'celui-ci');
+
+  // Unresolved De: card built, no family.
+  let unresolved;
+  try {
+    unresolved = Families.buildCards([row('chiens', 'qimmiit', { type: 'forme', of: 'qimmik', gloss: 'ABS.P' })]);
+  } catch (err) {
+    unresolved = null;
+  }
+  VERIFY.assertEqual('unresolved: one card', unresolved && unresolved.length, 1);
+  VERIFY.assertEqual('unresolved: no family', unresolved && 'family' in unresolved[0], false);
+
+  // Spanish regression: no metadata → identical cards, no extra keys.
+  const esRows = [
+    row('mesurer', 'medir'),
+    { ...row('maison', 'casa'), extras: [{ kind: 'example', label: 'Example', value: 'Mi casa' }] }
+  ];
+  VERIFY.assertEqual('spanish: identical output', j(Families.buildCards(esRows)),
+    j(esRows.map(r => ({ question: r.question, answer: r.answer, extras: r.extras, facets: {}, type: 'mot' }))));
 });

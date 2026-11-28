@@ -87,16 +87,18 @@ const SheetsService = {
   },
 
   /**
-   * Fetch every tab of a spreadsheet and merge the cards. Each card carries
-   * `categories`: the gids of the tabs it appears in (a word listed in two
-   * tabs becomes one card in both categories).
+   * Fetch every tab of a spreadsheet, merge the rows and build the cards
+   * (`Families.buildCards`). If some tab has a `#Type` column, only such tabs
+   * make cards. Without any `#` column, each card's `facets['Catégorie']`
+   * lists the names of the tabs it appears in (a word listed in two tabs
+   * becomes one card in both); `dimensions` lists the facet names.
    *
    * If tab discovery fails, falls back to `fallbackTabs` (the last known
    * list). Empty tabs are kept in the list but contribute no cards. Any other
    * tab failure fails the whole fetch, so a sync never archives cards just
    * because one request failed.
    *
-   * @returns {Promise<{success:boolean, tabs?:Array, cards?:Array, error?:string}>}
+   * @returns {Promise<{success:boolean, tabs?:Array, cards?:Array, dimensions?:string[], error?:string}>}
    */
   async fetchSpreadsheet(spreadsheetId, fallbackTabs) {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -118,34 +120,50 @@ const SheetsService = {
       tabs.map(t => this.fetchCsv(this.buildCsvUrl(spreadsheetId, t.gid)))
     );
 
-    const byKey = new Map();
+    // Card tabs: if any tab has a #Type column, only those tabs make cards.
+    const typed = results.map(r => r.text !== undefined && this.hasTypeColumn(r.text));
+    const anyTyped = typed.some(Boolean);
+
+    const dimensions = [];
+    const rowsByTab = [];
     for (let i = 0; i < tabs.length; i++) {
       const r = results[i];
       if (!r.success) {
         if (r.error === 'Aucune carte valide trouvée.') continue;
         return { success: false, error: `${tabs[i].name}: ${r.error}` };
       }
-      for (const card of r.cards) {
+      if (anyTyped && !typed[i]) continue;
+      for (const d of this.facetColumns(r.text)) if (!dimensions.includes(d)) dimensions.push(d);
+      rowsByTab.push({ tab: tabs[i], rows: r.cards });
+    }
+    // Without facet columns, the tab is the "Catégorie" dimension, as before.
+    const tabCategories = dimensions.length === 0;
+    if (tabCategories) dimensions.push('Catégorie');
+
+    const byKey = new Map();
+    for (const { tab, rows } of rowsByTab) {
+      for (const card of rows) {
+        const facets = tabCategories ? { 'Catégorie': [tab.name] } : card.facets;
         const key = `${card.question.toLowerCase()}\u0000${card.answer.toLowerCase()}`;
         const existing = byKey.get(key);
         if (existing) {
-          if (!existing.categories.includes(tabs[i].gid)) existing.categories.push(tabs[i].gid);
+          existing.facets = Families.unionFacets([existing, { facets }]);
           CardExtras.mergeInto(existing.extras, card.extras);
         } else {
-          byKey.set(key, { ...card, categories: [tabs[i].gid] });
+          byKey.set(key, { ...card, facets });
         }
       }
     }
 
-    const cards = Array.from(byKey.values());
+    const cards = Families.buildCards(Array.from(byKey.values()));
     if (cards.length === 0) return { success: false, error: 'Aucune carte valide trouvée.' };
-    return { success: true, tabs, cards };
+    return { success: true, tabs, cards, dimensions };
   },
 
   /**
    * Fetch and parse a deck's CSV.
    * @param {string} csvUrl
-   * @returns {Promise<{success:boolean, cards?:Array, error?:string}>}
+   * @returns {Promise<{success:boolean, cards?:Array, text?:string, error?:string}>}
    */
   async fetchCsv(csvUrl) {
     if (!csvUrl) {
@@ -188,10 +206,10 @@ const SheetsService = {
     }
 
     if (cards.length === 0) {
-      return { success: false, error: 'Aucune carte valide trouvée.' };
+      return { success: false, error: 'Aucune carte valide trouvée.', text };
     }
 
-    return { success: true, cards };
+    return { success: true, cards, text };
   },
 
   /**
@@ -236,6 +254,15 @@ const SheetsService = {
     const rows = this._splitCsv(text);
     if (rows.length === 0 || !this.isHeaderRow(rows[0])) return false;
     return rows[0].some(c => /^#\s*type\s*$/i.test(String(c || '')));
+  },
+
+  /** Facet names (`#` headers, without `#`) of a CSV, in column order. */
+  facetColumns(text) {
+    const rows = this._splitCsv(text);
+    if (rows.length === 0 || !this.isHeaderRow(rows[0])) return [];
+    return CardExtras.columnKinds(rows[0], rows[0].length)
+      .filter(c => c && c.kind === 'facet')
+      .map(c => c.label);
   },
 
   /**
