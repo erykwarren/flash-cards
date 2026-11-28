@@ -1,23 +1,24 @@
 /**
- * Flashcards — "nuit polaire" theme.
- * A dark, quiet table; the cards are the only bright thing on it.
+ * Flashcards — "ardoise douce" theme.
+ * Soft, low-contrast dark UI: tinted slate neutrals (no pure black or white),
+ * desaturated accents, elevation shown by lighter surfaces rather than glare.
  * Tailwind (CDN) handles layout; this file holds tokens and the card itself.
  */
 
 :root {
-  --night: #0f1a24;      /* page */
-  --slate: #172430;      /* panels */
-  --slate-2: #1f303e;    /* panel hover */
-  --line: #2a3c4b;       /* borders */
-  --snow: #eef2f1;       /* card face */
-  --ink: #15212b;        /* text on cards */
-  --ink-muted: #5d6c77;
-  --frost: #e4eaec;      /* text on night */
-  --frost-muted: #8ea0ad;
-  --lichen: #e2b84b;     /* accent */
-  --moss: #7cc29a;       /* correct */
-  --crowberry: #e0657f;  /* missed */
-  --rule: #d9737a;       /* the red line of an index card */
+  --night: #161d24;      /* page */
+  --slate: #1c242d;      /* panels */
+  --slate-2: #232d37;    /* panel hover */
+  --line: #2c3743;       /* borders */
+  --face: #252f3a;       /* card face: one elevation step up */
+  --ink: #dde3e7;        /* text on cards */
+  --ink-muted: #949fa9;
+  --frost: #d5dbe0;      /* text on the page */
+  --frost-muted: #8a96a1;
+  --lichen: #c9ae78;     /* accent: desaturated sand */
+  --moss: #8cbc9c;       /* correct: sage */
+  --crowberry: #d48a93;  /* missed: dusty rose */
+  --rule: rgba(212, 138, 147, 0.45); /* the red line of an index card, toned down */
 }
 
 body {
@@ -67,12 +68,12 @@ h1, h2, h3 {
   flex-direction: column;
   padding: 1.75rem 1.5rem;
   border-radius: 0.875rem;
-  background: var(--snow);
+  background: var(--face);
   color: var(--ink);
+  border: 1px solid rgba(255, 255, 255, 0.05);
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.6) inset,
-    0 18px 40px -18px rgba(0, 0, 0, 0.7),
-    0 2px 6px rgba(0, 0, 0, 0.25);
+    0 1px 0 rgba(255, 255, 255, 0.04) inset,
+    0 16px 32px -20px rgba(0, 0, 0, 0.55);
 }
 
 .card-face.front {
@@ -88,7 +89,7 @@ h1, h2, h3 {
 /* The answer side reads like a dictionary entry on a ruled index card. */
 .entry-head {
   padding-bottom: 0.875rem;
-  border-bottom: 2px solid var(--rule);
+  border-bottom: 1.5px solid var(--rule);
 }
 
 .card-pair .card-face {
@@ -121,23 +122,34 @@ h1, h2, h3 {
   transform: scale(0.98);
 }
 
+/* One soft solid for the main action; grades are tinted, not filled. */
 .btn-accent {
   background: var(--lichen);
-  color: var(--ink);
+  color: #1b2129;
 }
 
 .btn-accent:hover {
-  background: #ecc65f;
+  background: #d3ba87;
 }
 
 .btn-success {
-  background: var(--moss);
-  color: var(--ink);
+  background: rgba(140, 188, 156, 0.16);
+  border: 1px solid rgba(140, 188, 156, 0.32);
+  color: var(--moss);
+}
+
+.btn-success:hover {
+  background: rgba(140, 188, 156, 0.24);
 }
 
 .btn-error {
-  background: var(--crowberry);
-  color: var(--ink);
+  background: rgba(212, 138, 147, 0.16);
+  border: 1px solid rgba(212, 138, 147, 0.32);
+  color: var(--crowberry);
+}
+
+.btn-error:hover {
+  background: rgba(212, 138, 147, 0.24);
 }
 
 /* Panels */
@@ -160,7 +172,7 @@ button.surface:hover,
 
 .choice[aria-pressed="true"] {
   border-color: var(--lichen);
-  background: rgba(226, 184, 75, 0.1);
+  background: rgba(201, 174, 120, 0.1);
   color: var(--frost);
 }
 
@@ -228,8 +240,8 @@ input[type="range"]::-moz-range-thumb {
 /* A faint aurora at the top of the page: the one decorative touch. */
 .bg-pattern {
   background-image:
-    radial-gradient(120% 60% at 50% -10%, rgba(124, 194, 154, 0.10) 0%, transparent 60%),
-    radial-gradient(80% 40% at 85% -5%, rgba(226, 184, 75, 0.06) 0%, transparent 60%);
+    radial-gradient(120% 60% at 50% -10%, rgba(140, 188, 156, 0.06) 0%, transparent 60%),
+    radial-gradient(80% 40% at 85% -5%, rgba(201, 174, 120, 0.04) 0%, transparent 60%);
   background-repeat: no-repeat;
 }
 

@@ -5,8 +5,8 @@
   "description": "Cartes de révision à répétition espacée, à partir de Google Sheets",
   "start_url": "/flash-cards",
   "display": "standalone",
-  "background_color": "#0f1a24",
-  "theme_color": "#0f1a24",
+  "background_color": "#161d24",
+  "theme_color": "#161d24",
   "orientation": "portrait-primary",
   "icons": [
     {
