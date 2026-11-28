@@ -757,3 +757,34 @@ window.TESTS.push(function () {
   VERIFY.assertEqual('ineligible skipped', Pairs.pickPartner('h', map, id => id !== 'i', id => R[id]), 'g');
   VERIFY.assertEqual('none eligible → null', Pairs.pickPartner('h', map, () => false, id => R[id]), null);
 });
+
+// ---- Metadata columns ----
+window.TESTS.push(function () {
+  VERIFY.group('metadata columns');
+  const j = JSON.stringify;
+  const csv = 'Français,Inuktitut,#Type,De,Glose,Carte,#Leçon,#Thème\nceux-ci,ukua,forme,una,ABS.DP,abs,4,Démonstratifs; Pronoms\n';
+  const rows = SheetsService.parseCsv(csv);
+  VERIFY.assertEqual('structured: one row', rows.length, 1);
+  const r = rows[0] || {};
+  VERIFY.assertEqual('facets', j(r.facets), j({ Type: ['forme'], 'Leçon': ['4'], 'Thème': ['Démonstratifs', 'Pronoms'] }));
+  VERIFY.assertEqual('type', r.type, 'forme');
+  VERIFY.assertEqual('of', r.of, 'una');
+  VERIFY.assertEqual('group', r.group, 'abs');
+  VERIFY.assertEqual('only gloss extra', (r.extras || []).length === 1 && r.extras[0].kind === 'gloss' && r.extras[0].value === 'ABS.DP', true);
+
+  const t = SheetsService.parseCsv('Français,Inuktitut,#Type\nvie,inuusiq,\n');
+  VERIFY.assertEqual('#Type header recognized', t.length === 1 && t[0].question === 'vie', true);
+  VERIFY.assertEqual('empty type = mot', t[0] && t[0].type, 'mot');
+
+  const l = SheetsService.parseCsv('Français,Inuktitut,#Leçon\nchien,qimmiq,3\n');
+  VERIFY.assertEqual('facet-only header counts as header', l.length, 1);
+
+  const es = 'Français,Español,Ejemplo\nmesurer,medir,¿Cuánto?\n';
+  VERIFY.assertEqual('hasTypeColumn true', SheetsService.hasTypeColumn(csv), true);
+  VERIFY.assertEqual('hasTypeColumn false', SheetsService.hasTypeColumn(es), false);
+  const s = SheetsService.parseCsv(es);
+  VERIFY.assertEqual('spanish: one row', s.length, 1);
+  VERIFY.assertEqual('spanish: no facets', j(s[0].facets), '{}');
+  VERIFY.assertEqual('spanish: type mot', s[0].type, 'mot');
+  VERIFY.assertEqual('spanish: extras unchanged (legacy header rule, label Example)', j(s[0].extras), j([{ kind: 'example', label: 'Example', value: '¿Cuánto?' }]));
+});

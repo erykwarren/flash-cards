@@ -221,10 +221,21 @@ const SheetsService = {
       const question = (row[0] || '').trim();
       const answer = (row[1] || '').trim();
       if (question && answer) {
-        cards.push({ question, answer, extras: CardExtras.fromRow(row, columns) });
+        cards.push({
+          question, answer,
+          extras: CardExtras.fromRow(row, columns),
+          ...CardExtras.metaFromRow(row, columns)
+        });
       }
     }
     return cards;
+  },
+
+  /** True when the CSV's header row has a `#Type` column. */
+  hasTypeColumn(text) {
+    const rows = this._splitCsv(text);
+    if (rows.length === 0 || !this.isHeaderRow(rows[0])) return false;
+    return rows[0].some(c => /^#\s*type\s*$/i.test(String(c || '')));
   },
 
   /**

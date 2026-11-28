@@ -16,7 +16,10 @@ const CardExtras = {
     audio: ['audio', 'son', 'sound', 'pronunciation', 'prononciation'],
     example: ['example', 'examples', 'exemple', 'exemples'],
     notes: ['notes', 'note', 'remarque', 'remarques'],
-    image: ['image', 'img', 'picture', 'photo']
+    image: ['image', 'img', 'picture', 'photo'],
+    // Structured-sheet metadata (not displayed as extras); `facet` is any `#…` header.
+    of: ['de'],
+    group: ['carte']
   },
 
   /** Lowercase, trimmed, accents stripped. */
@@ -26,6 +29,7 @@ const CardExtras = {
 
   /** The kind a header names, or null when it isn't a known name. */
   kindForHeader(h) {
+    if (String(h || '').trim().startsWith('#')) return 'facet';
     const n = CardExtras.normalizeHeader(h);
     if (!n) return null;
     for (const [kind, aliases] of Object.entries(CardExtras.KINDS)) {
@@ -50,6 +54,10 @@ const CardExtras = {
       }
       const label = String(headerRow[i] || '').trim();
       const kind = CardExtras.kindForHeader(label);
+      if (kind === 'facet') {
+        cols.push({ kind, label: label.replace(/^#/, '').trim() });
+        continue;
+      }
       if (i === 2) {
         cols.push({ kind: kind || 'example', label: label || 'Example' });
       } else if (kind) {
@@ -65,11 +73,34 @@ const CardExtras = {
   fromRow(row, columns) {
     const extras = [];
     columns.forEach((col, i) => {
-      if (!col) return;
+      if (!col || col.kind === 'facet' || col.kind === 'of' || col.kind === 'group') return;
       const value = String(row[i] || '').trim();
       if (value) extras.push({ kind: col.kind, label: col.label, value });
     });
     return extras;
+  },
+
+  /** Split a facet cell on `;`, trimmed, empties dropped. */
+  splitValues(cell) {
+    return String(cell || '').split(';').map(v => v.trim()).filter(Boolean);
+  },
+
+  /** Structured metadata of one data row: facets, type, of (De), group (Carte). */
+  metaFromRow(row, columns) {
+    const facets = {};
+    let of = '';
+    let group = '';
+    columns.forEach((col, i) => {
+      if (!col) return;
+      if (col.kind === 'facet') {
+        const values = CardExtras.splitValues(row[i]);
+        if (values.length) facets[col.label] = (facets[col.label] || []).concat(values);
+      } else if (col.kind === 'of') of = String(row[i] || '').trim();
+      else if (col.kind === 'group') group = String(row[i] || '').trim();
+    });
+    const typeKey = Object.keys(facets).find(k => CardExtras.normalizeHeader(k) === 'type');
+    const type = typeKey ? facets[typeKey][0].toLowerCase() : 'mot';
+    return { facets, type, of, group };
   },
 
   /** A card's extras, falling back to the legacy `example` field. */
