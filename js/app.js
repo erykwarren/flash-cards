@@ -572,11 +572,14 @@ document.addEventListener('alpine:init', () => {
         if (!this.seenCardIds.has(c.id) && this._isNew(c.id)) this.newCardsSurfaced++;
         this.seenCardIds.add(c.id);
       }
+      // A grouped card takes one typed answer per item.
+      const typed = {};
+      for (const c of cards) if (Array.isArray(c.items)) typed[c.id] = c.items.map(() => '');
       return {
         cards,
         grades: {},
         reviewIds: {},
-        typed: {},
+        typed,
         results: {},
         shownAt: null,
         flippedAt: null,
@@ -714,14 +717,14 @@ document.addEventListener('alpine:init', () => {
       if (this.item && this.item.firstKeyAt === null) this.item.firstKeyAt = Date.now();
     },
 
-    /** Expected text for a card in the session's direction. */
+    /** Expected text for a card in the session's direction (one per item for a grouped card). */
     expectedFor(card) {
-      return this.direction === 'reverse' ? card.question : card.answer;
+      return CardExtras.expected(card, this.direction);
     },
 
     /**
-     * Enter in a typed-answer field: jump to the next empty field of a pair,
-     * or check the answers when every field is filled (or this is the last one).
+     * Enter in a typed-answer field: jump to the next empty field (of a pair
+     * or a grouped card), or check the answers when every field is filled.
      */
     typedEnter(input) {
       const fields = [...document.querySelectorAll('input[data-typed]')];
@@ -738,8 +741,7 @@ document.addEventListener('alpine:init', () => {
       const accents = SettingsStorage.get().ignoreAccents !== false;
       this.item.flippedAt = Date.now();
       for (const card of this.item.cards) {
-        const typed = this.item.typed[card.id] || '';
-        const result = TextMatch.check(typed, this.expectedFor(card), { accents });
+        const result = CardExtras.check(card, this.item.typed[card.id], this.direction, { accents });
         this.item.results[card.id] = result;
         this._record(this.item, card, result.correct);
       }

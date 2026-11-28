@@ -320,8 +320,37 @@
 
                       <!-- Front -->
                       <div class="card-face front" x-data="{ get f() { return faces.front } }">
-                        <p class="word whitespace-pre-line break-words"
-                          :class="wordSize(f.text, $store.session.isPair)" x-text="f.text"></p>
+                        <template x-if="!f.lines">
+                          <p class="word whitespace-pre-line break-words"
+                            :class="wordSize(f.text, $store.session.isPair)" x-text="f.text"></p>
+                        </template>
+                        <!-- Grouped card: one line per form (one input each in type mode) -->
+                        <template x-if="f.lines">
+                          <div class="w-full space-y-4">
+                            <template x-for="(l, i) in f.lines" :key="card.id + '|fl|' + i">
+                              <div>
+                                <p class="break-words">
+                                  <span class="word" :class="wordSize(l.text, true)" x-text="l.text"></span>
+                                  <template x-if="l.gloss"><span class="text-sm font-mono text-ink-muted whitespace-nowrap" x-text="'· ' + l.gloss"></span></template>
+                                </p>
+                                <template x-if="l.syllabic">
+                                  <p class="font-syllabic font-semibold mt-1 break-words" :class="wordSize(l.syllabic, true)" x-text="l.syllabic"></p>
+                                </template>
+                                <template x-if="$store.session.inputMode === 'type' && !$store.session.isReviewingPast && $store.session.state === 'question' && Array.isArray($store.session.item.typed[card.id])">
+                                  <input type="text" data-typed @click.stop
+                                    x-model="$store.session.item.typed[card.id][i]"
+                                    @input="$store.session.noteKey()"
+                                    @keydown.enter.prevent="$store.session.typedEnter($el)"
+                                    x-init="if (i === 0 && $store.session.item.cards[0].id === card.id) $nextTick(() => $el.focus())"
+                                    autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+                                    :enterkeyhint="i < f.lines.length - 1 || $store.session.item.cards.length > 1 ? 'next' : 'done'"
+                                    placeholder="Ta réponse…"
+                                    class="mt-2 w-full px-4 py-2.5 bg-bg/50 border border-ink/20 rounded-xl text-ink text-lg placeholder:text-ink-muted focus:border-ink focus:outline-none text-center">
+                                </template>
+                              </div>
+                            </template>
+                          </div>
+                        </template>
                         <template x-for="s in f.syllabic">
                           <p class="font-syllabic font-semibold mt-2 whitespace-pre-line break-words" :class="wordSize(s, $store.session.isPair)" x-text="s"></p>
                         </template>
@@ -345,7 +374,7 @@
                         </template>
 
                         <!-- Typed answer input (type mode) -->
-                        <template x-if="$store.session.inputMode === 'type' && !$store.session.isReviewingPast && $store.session.state === 'question'">
+                        <template x-if="!f.lines && $store.session.inputMode === 'type' && !$store.session.isReviewingPast && $store.session.state === 'question'">
                           <form class="mt-6" @submit.prevent="$store.session.typedEnter($el.querySelector('input'))" @click.stop>
                             <input type="text" data-typed
                               x-model="$store.session.item.typed[card.id]"
@@ -364,14 +393,58 @@
                       <!-- Back: a dictionary entry -->
                       <div class="card-face back" x-data="{ get f() { return faces.back } }">
                         <div class="entry-head">
-                          <p class="text-sm text-ink-muted mb-1 break-words line-clamp-2" x-text="faces.front.text"></p>
-                          <p class="word whitespace-pre-line break-words"
-                            :class="wordSize(f.text, $store.session.isPair)" x-text="f.text"></p>
+                          <template x-if="!f.lines">
+                            <div>
+                              <p class="text-sm text-ink-muted mb-1 break-words line-clamp-2" x-text="faces.front.text"></p>
+                              <p class="word whitespace-pre-line break-words"
+                                :class="wordSize(f.text, $store.session.isPair)" x-text="f.text"></p>
+                            </div>
+                          </template>
+                          <!-- Grouped card: each form under its question line, with its own typed result -->
+                          <template x-if="f.lines">
+                            <div class="space-y-3">
+                              <template x-for="(l, i) in f.lines" :key="card.id + '|bl|' + i">
+                                <div x-data="{ get q() { return faces.front.lines[i] || {} } }">
+                                  <p class="text-sm text-ink-muted break-words">
+                                    <span x-text="q.text"></span><template x-if="q.gloss"><span class="font-mono" x-text="' · ' + q.gloss"></span></template>
+                                  </p>
+                                  <p class="break-words">
+                                    <span class="word" :class="wordSize(l.text, true)" x-text="l.text"></span>
+                                    <template x-if="l.gloss"><span class="text-sm font-mono text-ink-muted whitespace-nowrap" x-text="'· ' + l.gloss"></span></template>
+                                  </p>
+                                  <template x-if="l.syllabic">
+                                    <p class="font-syllabic font-semibold mt-1 break-words" :class="wordSize(l.syllabic, true)" x-text="l.syllabic"></p>
+                                  </template>
+                                  <template x-if="$store.session.displayed.results[card.id] && $store.session.displayed.results[card.id].parts">
+                                    <div class="mt-1 text-sm" x-data="{ get r() { return $store.session.displayed.results[card.id].parts[i] || { correct: false, closest: l.text } }, get t() { return ($store.session.displayed.typed[card.id] || [])[i] || '' } }">
+                                      <p class="font-mono text-base break-words">
+                                        <span class="text-xs text-ink-muted font-sans">Ta réponse&nbsp;: </span>
+                                        <template x-if="!t"><span class="text-ink-muted italic">(vide)</span></template>
+                                        <template x-for="(part, k) in (r.correct ? [{ t, kind: 'same' }] : TextMatch.diff(t, r.closest))" :key="k">
+                                          <span :class="{
+                                            'text-ok-ink': r.correct,
+                                            'text-bad-ink line-through': part.kind === 'extra',
+                                            'text-hint-ink underline decoration-2': part.kind === 'missing'
+                                          }" x-text="part.t"></span>
+                                        </template>
+                                      </p>
+                                    </div>
+                                  </template>
+                                </div>
+                              </template>
+                            </div>
+                          </template>
                           <template x-for="s in f.syllabic">
                             <p class="font-syllabic font-semibold mt-2 whitespace-pre-line break-words" :class="wordSize(s, $store.session.isPair)" x-text="s"></p>
                           </template>
-                          <template x-for="g in f.gloss">
+                          <template x-for="g in f.gloss.filter(g => !f.formOf || g !== f.formOf.gloss)">
                             <p class="text-sm font-mono text-ink-muted mt-1 break-words" x-text="g"></p>
+                          </template>
+                          <!-- Form of a base word: "ABS.DP de una (celui-ci)" -->
+                          <template x-if="f.formOf">
+                            <p class="text-sm text-ink-muted mt-1 break-words">
+                              <template x-if="f.formOf.gloss"><span class="font-mono" x-text="f.formOf.gloss + ' '"></span></template><span x-text="f.formOf.gloss ? 'de ' : 'Forme de '"></span><span class="italic text-ink" x-text="f.formOf.base"></span><template x-if="f.formOf.baseMeaning"><span x-text="' (' + f.formOf.baseMeaning + ')'"></span></template>
+                            </p>
                           </template>
                           <template x-if="f.audio.length">
                             <div class="flex gap-2 mt-3">
@@ -391,7 +464,7 @@
                         </div>
 
                         <!-- Typed answer result -->
-                        <template x-if="$store.session.displayed.results[card.id]">
+                        <template x-if="$store.session.displayed.results[card.id] && !$store.session.displayed.results[card.id].parts">
                           <div class="mt-3 text-sm" x-data="{ get r() { return $store.session.displayed.results[card.id] }, get t() { return $store.session.displayed.typed[card.id] || '' } }">
                             <p class="text-xs text-ink-muted mb-0.5">Ta réponse</p>
                             <p class="font-mono text-base break-words">
@@ -404,6 +477,40 @@
                                 }" x-text="part.t"></span>
                               </template>
                             </p>
+                          </div>
+                        </template>
+
+                        <!-- Phrase: its words with their meaning -->
+                        <template x-if="f.components && f.components.length">
+                          <p class="mt-3 text-[0.95rem] leading-relaxed break-words">
+                            <template x-for="(c, i) in f.components" :key="card.id + '|c|' + i">
+                              <span><template x-if="i > 0"><span class="text-ink-muted"> + </span></template><span class="font-semibold" x-text="c.text"></span><template x-if="c.meaning"><span class="text-ink-muted" x-text="' (' + c.meaning + ')'"></span></template></span>
+                            </template>
+                          </p>
+                        </template>
+
+                        <!-- Paradigm: rows = case, columns = number; tested forms highlighted -->
+                        <template x-if="f.paradigm">
+                          <div class="mt-3 overflow-x-auto">
+                            <table class="paradigm text-sm">
+                              <thead>
+                                <tr>
+                                  <th></th>
+                                  <template x-for="n in f.paradigm.numbers" :key="'n|' + n"><th class="font-mono text-xs text-ink-muted font-normal" x-text="n"></th></template>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                <template x-for="k in f.paradigm.cases" :key="'k|' + k">
+                                  <tr>
+                                    <th class="font-mono text-xs text-ink-muted font-normal text-left" x-text="k"></th>
+                                    <template x-for="n in f.paradigm.numbers" :key="k + '|' + n">
+                                      <td :class="f.paradigm.highlight.includes(k + '.' + n) && 'is-tested'"
+                                        x-text="(f.paradigm.cells[k] || {})[n] || ''"></td>
+                                    </template>
+                                  </tr>
+                                </template>
+                              </tbody>
+                            </table>
                           </div>
                         </template>
 

@@ -110,6 +110,25 @@ h1, h2, h3 {
   font-family: 'Noto Sans Canadian Aboriginal', sans-serif;
 }
 
+/* Paradigm table on the answer side of a form card. */
+.paradigm {
+  border-collapse: collapse;
+}
+.paradigm th,
+.paradigm td {
+  padding: 0.25rem 0.625rem;
+  border-bottom: 1px solid var(--line);
+}
+.paradigm td {
+  font-family: 'Literata', Georgia, serif;
+  white-space: nowrap;
+}
+.paradigm td.is-tested {
+  color: var(--lichen);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--lichen) 12%, transparent);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .card { transition: none; }
 }

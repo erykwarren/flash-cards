@@ -1056,3 +1056,75 @@ window.TESTS.push(async function () {
   eq('lastFilters wins over lastCategories',
     DeckStorage.lastFilters({ ...legacy, lastFilters: { 'Catégorie': null } }), { 'Catégorie': null });
 });
+
+// ---- Card faces for forms, phrases and groups ----
+window.TESTS.push(async function () {
+  VERIFY.group('faces');
+  const j = JSON.stringify;
+  const row = (question, answer, o = {}) => ({
+    question, answer,
+    extras: o.gloss ? [{ kind: 'gloss', label: 'Glose', value: o.gloss }] : [],
+    facets: {}, type: o.type || 'mot', of: o.of || '', group: o.group || ''
+  });
+  const fam = Families.buildCards([
+    row('celui-ci', 'una', { gloss: 'ABS.S' }),
+    row('ceux-ci', 'ukua', { type: 'forme', of: 'una', gloss: 'ABS.DP' }),
+    row('chien', 'qimmiq'),
+    row('ce chien-ci', 'una qimmiq', { type: 'phrase', of: 'una + qimmiq + nope' })
+  ]);
+  const ukuaCard = fam.find(c => c.answer === 'ukua');
+  const fu = CardExtras.faces(ukuaCard, 'forward');
+  VERIFY.assertEqual('form: back.formOf', j(fu.back.formOf), j({ base: 'una', baseMeaning: 'celui-ci', gloss: 'ABS.DP' }));
+  VERIFY.assertEqual('form: front.formOf null', fu.front.formOf, null);
+  VERIFY.assertEqual('form: back.paradigm', j(fu.back.paradigm), j(ukuaCard.paradigm));
+  VERIFY.assertEqual('form: front.paradigm null', fu.front.paradigm, null);
+  const ru = CardExtras.faces(ukuaCard, 'reverse');
+  VERIFY.assertEqual('form reverse: formOf on answer side', j(ru.back.formOf), j(fu.back.formOf));
+  VERIFY.assertEqual('form reverse: front.formOf null', ru.front.formOf, null);
+
+  const phrase = fam.find(c => c.type === 'phrase');
+  const fp = CardExtras.faces(phrase, 'forward');
+  VERIFY.assertEqual('phrase: back.components', j(fp.back.components), j(phrase.components));
+  VERIFY.assertEqual('phrase: front.components null', fp.front.components, null);
+
+  const grp = Families.buildCards([
+    row('celui-ci', 'una', { gloss: 'ABS.S', group: 'abs' }),
+    row('ceux-ci', 'ukua', { type: 'forme', of: 'una', gloss: 'ABS.DP', group: 'abs' })
+  ])[0];
+  const fg = CardExtras.faces(grp, 'forward');
+  VERIFY.assertEqual('group fwd: front texts', j(fg.front.lines.map(l => l.text)), j(['celui-ci', 'ceux-ci']));
+  VERIFY.assertEqual('group fwd: front gloss', fg.front.lines[1].gloss, 'ABS.DP');
+  VERIFY.assertEqual('group fwd: back texts', j(fg.back.lines.map(l => l.text)), j(['una', 'ukua']));
+  VERIFY.assertEqual('group fwd: back no gloss', fg.back.lines.every(l => !l.gloss), true);
+  const rg = CardExtras.faces(grp, 'reverse');
+  VERIFY.assertEqual('group rev: front texts', j(rg.front.lines.map(l => l.text)), j(['una', 'ukua']));
+  VERIFY.assertEqual('group rev: front no gloss', rg.front.lines.every(l => !l.gloss), true);
+  VERIFY.assertEqual('group rev: back texts', j(rg.back.lines.map(l => l.text)), j(['celui-ci', 'ceux-ci']));
+  VERIFY.assertEqual('group rev: back gloss', rg.back.lines[0].gloss, 'ABS.S');
+  VERIFY.assertEqual('group: paradigm on back', j(fg.back.paradigm && fg.back.paradigm.highlight), j(['ABS.S', 'ABS.DP']));
+
+  const es = { question: 'maison', answer: 'casa', extras: [{ kind: 'example', label: 'Example', value: 'Mi casa' }], facets: {}, type: 'mot' };
+  for (const dir of ['forward', 'reverse']) {
+    const f = CardExtras.faces(es, dir);
+    for (const side of ['front', 'back']) {
+      VERIFY.assert(`plain ${dir} ${side}: no structured fields`,
+        ['formOf', 'paradigm', 'components', 'lines'].every(k => f[side][k] == null));
+    }
+  }
+
+  // Expected answers and typed checking.
+  VERIFY.assertEqual('expected plain forward', CardExtras.expected(es, 'forward'), 'casa');
+  VERIFY.assertEqual('expected plain reverse', CardExtras.expected(es, 'reverse'), 'maison');
+  VERIFY.assertEqual('expected group forward', j(CardExtras.expected(grp, 'forward')), j(['una', 'ukua']));
+  VERIFY.assertEqual('expected group reverse', j(CardExtras.expected(grp, 'reverse')), j(['celui-ci', 'ceux-ci']));
+  const ok = CardExtras.check(grp, ['una', 'ukua'], 'forward');
+  VERIFY.assertEqual('group check all right', ok.correct, true);
+  VERIFY.assertEqual('group check parts', ok.parts.length, 2);
+  const bad = CardExtras.check(grp, ['una', 'ukuu'], 'forward');
+  VERIFY.assertEqual('group check one wrong → card wrong', bad.correct, false);
+  VERIFY.assertEqual('group check part results', j(bad.parts.map(p => p.correct)), j([true, false]));
+  VERIFY.assertEqual('group check missing input', CardExtras.check(grp, ['una'], 'forward').correct, false);
+  VERIFY.assertEqual('group check non-array typed', CardExtras.check(grp, undefined, 'forward').correct, false);
+  VERIFY.assertEqual('plain check', CardExtras.check(es, 'casa', 'forward').correct, true);
+  VERIFY.assertEqual('plain check has no parts', 'parts' in CardExtras.check(es, 'casa', 'forward'), false);
+});

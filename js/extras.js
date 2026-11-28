@@ -128,24 +128,55 @@ const CardExtras = {
    * What each side of the card shows in a study direction. Syllabics, gloss
    * and audio describe column B, so they follow it: on the answer side going
    * forward (A → B), on the question side in reverse (B → A). Notes, example,
-   * images and other columns always stay on the answer side.
-   * @returns {{front: Object, back: Object}} each {text, syllabic, gloss, audio, body, images}
+   * images and other columns always stay on the answer side, as do the
+   * structured-sheet fields: `formOf` (from `card.family`), `paradigm` and
+   * `components`. A grouped card (`card.items`) also gets `lines` on both
+   * sides: column A with its gloss, and column B (with syllabics).
+   * @returns {{front: Object, back: Object}} each {text, syllabic, gloss, audio,
+   *   body, images, formOf, paradigm, components, lines}
    */
   faces(card, direction = 'forward') {
     const x = CardExtras.layout(card);
-    const empty = { syllabic: [], gloss: [], audio: [], body: [], images: [] };
+    const empty = { syllabic: [], gloss: [], audio: [], body: [], images: [], formOf: null, paradigm: null, components: null, lines: null };
     const bSide = { syllabic: x.syllabic, gloss: x.gloss, audio: x.audio };
-    const rest = { body: x.body, images: x.images };
+    const rest = {
+      body: x.body,
+      images: x.images,
+      formOf: card.family || null,
+      paradigm: card.paradigm || null,
+      components: card.components || null
+    };
+    const items = Array.isArray(card.items) ? card.items : null;
+    const aLines = items && items.map(i => ({ text: i.question, gloss: i.gloss || null, syllabic: null }));
+    const bLines = items && items.map(i => ({ text: i.answer, gloss: null, syllabic: i.syllabic || null }));
     if (direction === 'reverse') {
       return {
-        front: { ...empty, text: card.answer, ...bSide },
-        back: { ...empty, text: card.question, ...rest }
+        front: { ...empty, text: card.answer, ...bSide, lines: bLines },
+        back: { ...empty, text: card.question, ...rest, lines: aLines }
       };
     }
     return {
-      front: { ...empty, text: card.question },
-      back: { ...empty, text: card.answer, ...bSide, ...rest }
+      front: { ...empty, text: card.question, lines: aLines },
+      back: { ...empty, text: card.answer, ...bSide, ...rest, lines: bLines }
     };
+  },
+
+  /** Expected typed answer: a string, or one string per item for a grouped card. */
+  expected(card, direction = 'forward') {
+    const key = direction === 'reverse' ? 'question' : 'answer';
+    return Array.isArray(card.items) ? card.items.map(i => i[key]) : card[key];
+  },
+
+  /**
+   * Check a typed answer with `TextMatch.check`. A grouped card takes one
+   * string per item and returns {correct, parts}; correct only if every part is.
+   */
+  check(card, typed, direction = 'forward', opts = {}) {
+    const expected = CardExtras.expected(card, direction);
+    if (!Array.isArray(expected)) return TextMatch.check(typed || '', expected, opts);
+    const list = Array.isArray(typed) ? typed : [];
+    const parts = expected.map((e, i) => TextMatch.check(list[i] || '', e, opts));
+    return { correct: parts.every(p => p.correct), parts };
   },
 
   /** Group a card's extras for display on the answer side. */
