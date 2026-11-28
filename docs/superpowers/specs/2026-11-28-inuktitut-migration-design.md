@@ -104,3 +104,17 @@ attributions with the PDF section that justified them, and a "à nettoyer
   old tab order, then original row order).
 - The tooling used to build the table and run the checks (scratch scripts, not
   committed).
+
+## Outcome (2026-11-28)
+
+- Tab "Cartes" (sheetId 2000) written at index 0: 232 rows, cell-for-cell identical
+  to the approved preview. Written with a `#`-less header first (legacy-safe), the
+  `#` added last after the cell check.
+- Verified through the app's own `SheetsService.fetchSpreadsheet` on the live sheet:
+  232 cards, 0 created, 0 archived (same IDs as the 17 old tabs), dimensions
+  `Type`, `Leçon`, `Thème`; the old tabs are now ignored by the app.
+- Types: 176 `mot`, 52 `phrase` (19 with components), 4 `forme`
+  (imperatives of *takugit*, *qaigit*, *tungngasugit*). Lessons: 1: 55, 2: 38,
+  3: 48, 4: 28, none: 63.
+- 29 rows flagged for project 3 cleanup (variants in one cell, notes inside the
+  answer, stray spaces). The 17 old tabs remain as backup until the user deletes them.
