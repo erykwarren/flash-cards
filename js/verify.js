@@ -761,6 +761,14 @@ window.TESTS.push(function () {
   VERIFY.assertEqual('weakest eligible partner', Pairs.pickPartner('h', map, () => true, id => R[id]), 'i');
   VERIFY.assertEqual('ineligible skipped', Pairs.pickPartner('h', map, id => id !== 'i', id => R[id]), 'g');
   VERIFY.assertEqual('none eligible → null', Pairs.pickPartner('h', map, () => false, id => R[id]), null);
+  const more = Pairs.neighbors(cards.concat([
+    { id: 'gr', question: 'x', answer: 'ivvilu', items: [{ question: 'x', answer: 'ivvilu' }] },
+    { id: 'ph', question: 'y', answer: 'ivvilo', type: 'phrase' },
+    { id: 'mo', question: 'z', answer: 'ivvilx', type: 'mot' }
+  ]));
+  VERIFY.assertEqual('grouped card not paired', more.has('gr'), false);
+  VERIFY.assertEqual('phrase card not paired', more.has('ph'), false);
+  VERIFY.assertEqual('mot card still paired', more.has('mo'), true);
 });
 
 // ---- Metadata columns ----
