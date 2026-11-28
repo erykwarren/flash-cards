@@ -77,12 +77,12 @@ const SheetsService = {
   async fetchTabs(spreadsheetId) {
     try {
       const response = await fetch(this.buildHtmlViewUrl(spreadsheetId), { redirect: 'follow' });
-      if (!response.ok) return { success: false, error: `Tab list fetch failed (${response.status}).` };
+      if (!response.ok) return { success: false, error: `Impossible de lister les onglets (${response.status}).` };
       const tabs = this.parseTabList(await response.text());
-      if (tabs.length === 0) return { success: false, error: 'No tabs found.' };
+      if (tabs.length === 0) return { success: false, error: 'Aucun onglet trouvé.' };
       return { success: true, tabs };
     } catch (err) {
-      return { success: false, error: "Couldn't load the tab list." };
+      return { success: false, error: "Impossible de charger la liste des onglets." };
     }
   },
 
@@ -122,7 +122,7 @@ const SheetsService = {
     for (let i = 0; i < tabs.length; i++) {
       const r = results[i];
       if (!r.success) {
-        if (r.error === 'No valid cards found.') continue;
+        if (r.error === 'Aucune carte valide trouvée.') continue;
         return { success: false, error: `${tabs[i].name}: ${r.error}` };
       }
       for (const card of r.cards) {
@@ -138,7 +138,7 @@ const SheetsService = {
     }
 
     const cards = Array.from(byKey.values());
-    if (cards.length === 0) return { success: false, error: 'No valid cards found.' };
+    if (cards.length === 0) return { success: false, error: 'Aucune carte valide trouvée.' };
     return { success: true, tabs, cards };
   },
 
@@ -149,7 +149,7 @@ const SheetsService = {
    */
   async fetchCsv(csvUrl) {
     if (!csvUrl) {
-      return { success: false, error: 'No CSV URL configured for this deck.' };
+      return { success: false, error: 'Aucun lien de feuille pour ce paquet.' };
     }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       return { success: false, error: 'offline' };
@@ -159,24 +159,24 @@ const SheetsService = {
     try {
       response = await fetch(csvUrl, { redirect: 'follow' });
     } catch (err) {
-      return { success: false, error: "Couldn't refresh. Using cached cards." };
+      return { success: false, error: "Actualisation impossible : les cartes enregistrées sont utilisées." };
     }
 
     if (!response.ok) {
       if (response.status === 403 || response.status === 404) {
         return {
           success: false,
-          error: 'Sheet not found or not public. Check sharing.'
+          error: 'Feuille introuvable ou non publique. Vérifie le partage.'
         };
       }
-      return { success: false, error: `Fetch failed (${response.status}).` };
+      return { success: false, error: `Téléchargement impossible (${response.status}).` };
     }
 
     let text;
     try {
       text = await response.text();
     } catch (err) {
-      return { success: false, error: "Couldn't read sheet format." };
+      return { success: false, error: "Format de feuille illisible." };
     }
 
     let cards;
@@ -184,11 +184,11 @@ const SheetsService = {
       cards = this.parseCsv(text);
     } catch (err) {
       console.warn('parseCsv failed:', err);
-      return { success: false, error: "Couldn't read sheet format." };
+      return { success: false, error: "Format de feuille illisible." };
     }
 
     if (cards.length === 0) {
-      return { success: false, error: 'No valid cards found.' };
+      return { success: false, error: 'Aucune carte valide trouvée.' };
     }
 
     return { success: true, cards };

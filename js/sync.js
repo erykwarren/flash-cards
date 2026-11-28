@@ -14,11 +14,11 @@ const SyncService = {
     const deck = DeckStorage.getById(deckId);
 
     if (!deck) {
-      return { success: false, message: 'Deck not found' };
+      return { success: false, message: 'Paquet introuvable' };
     }
 
     if (!deck.csvUrl) {
-      return { success: false, message: 'This deck is not linked to a spreadsheet' };
+      return { success: false, message: 'Ce paquet n\'est lié à aucune feuille' };
     }
 
     Alpine.store('app').setLoading(true);
@@ -39,7 +39,7 @@ const SyncService = {
 
       Alpine.store('app').loadDecks();
 
-      const message = `Synced successfully! ${syncStats.created} new, ${syncStats.updated} updated, ${syncStats.archived} archived.`;
+      const message = `Synchronisé : ${syncStats.created} nouvelle(s), ${syncStats.updated} modifiée(s), ${syncStats.archived} archivée(s).`;
 
       return {
         success: true,
@@ -52,7 +52,7 @@ const SyncService = {
 
     } catch (error) {
       console.error('syncDeck error:', error);
-      return { success: false, message: 'Sync failed: ' + error.message };
+      return { success: false, message: 'Échec de la synchronisation : ' + error.message };
     } finally {
       Alpine.store('app').setLoading(false);
     }
@@ -102,15 +102,15 @@ const SyncService = {
     const deck = DeckStorage.getById(deckId);
 
     if (!deck) {
-      return { status: 'unknown', message: 'Deck not found' };
+      return { status: 'unknown', message: 'Paquet introuvable' };
     }
 
     if (!deck.csvUrl) {
-      return { status: 'local', message: 'Local deck (not synced)' };
+      return { status: 'local', message: 'Paquet local (non synchronisé)' };
     }
 
     if (!deck.lastSyncedAt) {
-      return { status: 'never', message: 'Never synced' };
+      return { status: 'never', message: 'Jamais synchronisé' };
     }
 
     const lastSync = new Date(deck.lastSyncedAt);
@@ -118,12 +118,12 @@ const SyncService = {
     const hoursSince = (now - lastSync) / (1000 * 60 * 60);
 
     if (hoursSince < 1) {
-      return { status: 'fresh', message: 'Synced recently' };
+      return { status: 'fresh', message: 'Synchronisé à l\'instant' };
     } else if (hoursSince < 24) {
-      return { status: 'ok', message: `Synced ${Math.floor(hoursSince)} hours ago` };
+      return { status: 'ok', message: `Synchronisé il y a ${Math.floor(hoursSince)} h` };
     } else {
       const daysSince = Math.floor(hoursSince / 24);
-      return { status: 'stale', message: `Synced ${daysSince} day${daysSince > 1 ? 's' : ''} ago` };
+      return { status: 'stale', message: `Synchronisé il y a ${daysSince} jour${daysSince > 1 ? 's' : ''}` };
     }
   },
 
@@ -135,15 +135,15 @@ const SyncService = {
 window.SyncService = SyncService;
 
 window.addEventListener('online', () => {
-  console.log('Back online');
+  console.log('De retour en ligne.');
   if (window.Alpine && Alpine.store('app')) {
-    Alpine.store('app').showSuccess('Back online');
+    Alpine.store('app').showSuccess('De retour en ligne.');
   }
 });
 
 window.addEventListener('offline', () => {
   console.log('Gone offline');
   if (window.Alpine && Alpine.store('app')) {
-    Alpine.store('app').showError('You are offline. Cached cards are still available.');
+    Alpine.store('app').showError('Hors ligne : tes cartes enregistrées restent disponibles.');
   }
 });
