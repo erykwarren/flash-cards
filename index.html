@@ -320,8 +320,52 @@
 
                       <!-- Front -->
                       <div class="card-face front" x-data="{ get f() { return faces.front } }">
-                        <p class="word whitespace-pre-line break-words"
-                          :class="wordSize(f.text, $store.session.isPair)" x-text="f.text"></p>
+                        <template x-if="!f.lines">
+                          <p class="word whitespace-pre-line break-words"
+                            :class="wordSize(f.text, $store.session.isPair)" x-text="f.text"></p>
+                        </template>
+                        <!-- Grouped card: one line per form (one input each in type mode) -->
+                        <template x-if="f.lines">
+                          <div class="w-full space-y-4">
+                            <template x-for="(l, i) in f.lines" :key="card.id + '|fl|' + i">
+                              <div>
+                                <p class="break-words">
+                                  <span class="word" :class="wordSize(l.text, true)" x-text="l.text"></span>
+                                  <template x-if="l.gloss"><span class="text-sm font-mono text-ink-muted whitespace-nowrap" x-text="'· ' + l.gloss"></span></template>
+                                </p>
+                                <template x-if="l.syllabic">
+                                  <p class="font-syllabic font-semibold mt-1 break-words" :class="wordSize(l.syllabic, true)" x-text="l.syllabic"></p>
+                                </template>
+                                <template x-if="l.audio.length">
+                                  <div class="flex justify-center gap-2 mt-2">
+                                    <template x-for="(u, k) in l.audio" :key="card.id + '|fla|' + i + '|' + k">
+                                      <span x-data="audioButton(u)">
+                                        <button x-show="!failed" type="button" @mousedown.prevent @click.stop="play(); $el.blur()"
+                                          class="w-9 h-9 grid place-items-center rounded-full border border-ink/15 hover:border-ink/40 transition-colors"
+                                          :class="playing && 'bg-accent/15 text-accent border-accent/60'" aria-label="Écouter">
+                                          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linejoin="round" d="M4 10v4h3l5 4V6L7 10H4z"/><path stroke-linecap="round" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+                                        </button>
+                                        <a x-show="failed" :href="url" target="_blank" rel="noopener" @click.stop
+                                          class="text-sm text-hint-ink underline">Ouvrir l'audio</a>
+                                      </span>
+                                    </template>
+                                  </div>
+                                </template>
+                                <template x-if="$store.session.inputMode === 'type' && !$store.session.isReviewingPast && $store.session.state === 'question' && Array.isArray($store.session.item.typed[card.id])">
+                                  <input type="text" data-typed @click.stop
+                                    x-model="$store.session.item.typed[card.id][i]"
+                                    @input="$store.session.noteKey()"
+                                    @keydown.enter.prevent="$store.session.typedEnter($el)"
+                                    x-init="if (i === 0 && $store.session.item.cards[0].id === card.id) $nextTick(() => $el.focus())"
+                                    autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+                                    :enterkeyhint="i < f.lines.length - 1 || $store.session.item.cards.length > 1 ? 'next' : 'done'"
+                                    placeholder="Ta réponse…"
+                                    class="mt-2 w-full px-4 py-2.5 bg-bg/50 border border-ink/20 rounded-xl text-ink text-lg placeholder:text-ink-muted focus:border-ink focus:outline-none text-center">
+                                </template>
+                              </div>
+                            </template>
+                          </div>
+                        </template>
                         <template x-for="s in f.syllabic">
                           <p class="font-syllabic font-semibold mt-2 whitespace-pre-line break-words" :class="wordSize(s, $store.session.isPair)" x-text="s"></p>
                         </template>
@@ -345,7 +389,7 @@
                         </template>
 
                         <!-- Typed answer input (type mode) -->
-                        <template x-if="$store.session.inputMode === 'type' && !$store.session.isReviewingPast && $store.session.state === 'question'">
+                        <template x-if="!f.lines && $store.session.inputMode === 'type' && !$store.session.isReviewingPast && $store.session.state === 'question'">
                           <form class="mt-6" @submit.prevent="$store.session.typedEnter($el.querySelector('input'))" @click.stop>
                             <input type="text" data-typed
                               x-model="$store.session.item.typed[card.id]"
@@ -364,14 +408,83 @@
                       <!-- Back: a dictionary entry -->
                       <div class="card-face back" x-data="{ get f() { return faces.back } }">
                         <div class="entry-head">
-                          <p class="text-sm text-ink-muted mb-1 break-words line-clamp-2" x-text="faces.front.text"></p>
-                          <p class="word whitespace-pre-line break-words"
-                            :class="wordSize(f.text, $store.session.isPair)" x-text="f.text"></p>
+                          <template x-if="!f.lines">
+                            <div>
+                              <p class="text-sm text-ink-muted mb-1 break-words line-clamp-2" x-text="faces.front.text"></p>
+                              <p class="word whitespace-pre-line break-words"
+                                :class="wordSize(f.text, $store.session.isPair)" x-text="f.text"></p>
+                            </div>
+                          </template>
+                          <!-- Grouped card: each form under its question line, with its own typed result -->
+                          <template x-if="f.lines">
+                            <div class="space-y-3">
+                              <template x-for="(l, i) in f.lines" :key="card.id + '|bl|' + i">
+                                <div x-data="{ get q() { return faces.front.lines[i] || {} } }">
+                                  <p class="text-sm text-ink-muted break-words">
+                                    <span x-text="q.text"></span><template x-if="q.gloss"><span class="font-mono" x-text="' · ' + q.gloss"></span></template>
+                                  </p>
+                                  <p class="break-words">
+                                    <span class="word" :class="wordSize(l.text, true)" x-text="l.text"></span>
+                                    <template x-if="l.gloss"><span class="text-sm font-mono text-ink-muted whitespace-nowrap" x-text="'· ' + l.gloss"></span></template>
+                                  </p>
+                                  <template x-if="l.syllabic">
+                                    <p class="font-syllabic font-semibold mt-1 break-words" :class="wordSize(l.syllabic, true)" x-text="l.syllabic"></p>
+                                  </template>
+                                  <template x-if="l.audio.length">
+                                    <div class="flex gap-2 mt-2">
+                                      <template x-for="(u, k) in l.audio" :key="card.id + '|bla|' + i + '|' + k">
+                                        <span x-data="audioButton(u)">
+                                          <button x-show="!failed" type="button" @mousedown.prevent @click.stop="play(); $el.blur()"
+                                            class="w-9 h-9 grid place-items-center rounded-full border border-ink/15 hover:border-ink/40 transition-colors"
+                                            :class="playing && 'bg-accent/15 text-accent border-accent/60'" aria-label="Écouter">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linejoin="round" d="M4 10v4h3l5 4V6L7 10H4z"/><path stroke-linecap="round" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+                                          </button>
+                                          <a x-show="failed" :href="url" target="_blank" rel="noopener" @click.stop
+                                            class="text-sm text-hint-ink underline">Ouvrir l'audio</a>
+                                        </span>
+                                      </template>
+                                    </div>
+                                  </template>
+                                  <template x-if="$store.session.displayed.results[card.id] && $store.session.displayed.results[card.id].parts">
+                                    <div class="mt-1 text-sm" x-data="{ get r() { return $store.session.displayed.results[card.id].parts[i] || { correct: false, closest: l.text } }, get t() { return ($store.session.displayed.typed[card.id] || [])[i] || '' } }">
+                                      <p class="font-mono text-base break-words">
+                                        <span class="text-xs text-ink-muted font-sans">Ta réponse&nbsp;: </span>
+                                        <template x-if="!t"><span class="text-ink-muted italic">(vide)</span></template>
+                                        <template x-for="(part, k) in (r.correct ? [{ t, kind: 'same' }] : TextMatch.diff(t, r.closest))" :key="k">
+                                          <span :class="{
+                                            'text-ok-ink': r.correct,
+                                            'text-bad-ink line-through': part.kind === 'extra',
+                                            'text-hint-ink underline decoration-2': part.kind === 'missing'
+                                          }" x-text="part.t"></span>
+                                        </template>
+                                      </p>
+                                    </div>
+                                  </template>
+                                  <!-- This form's own notes, example, other columns, images -->
+                                  <template x-for="(e, k) in l.body" :key="card.id + '|lb|' + i + '|' + k">
+                                    <p class="mt-1 text-[0.95rem] leading-relaxed break-words"><span class="text-xs text-ink-muted" x-text="(e.label === 'Example' ? 'Exemple' : e.label) + ' · '"></span><span class="whitespace-pre-line" :class="e.kind === 'example' && 'italic font-heading'" x-text="e.value"></span></p>
+                                  </template>
+                                  <template x-for="(src, k) in l.images" :key="card.id + '|li|' + i + '|' + k">
+                                    <div x-data="{ broken: false }" class="mt-2">
+                                      <img x-show="!broken" :src="src" loading="lazy" alt="" @error="broken = true" class="max-h-32 rounded-lg">
+                                      <a x-show="broken" :href="src" target="_blank" rel="noopener" @click.stop class="text-sm text-hint-ink underline">Voir l'image</a>
+                                    </div>
+                                  </template>
+                                </div>
+                              </template>
+                            </div>
+                          </template>
                           <template x-for="s in f.syllabic">
                             <p class="font-syllabic font-semibold mt-2 whitespace-pre-line break-words" :class="wordSize(s, $store.session.isPair)" x-text="s"></p>
                           </template>
-                          <template x-for="g in f.gloss">
+                          <template x-for="g in f.gloss.filter(g => !f.formOf || g !== f.formOf.gloss)">
                             <p class="text-sm font-mono text-ink-muted mt-1 break-words" x-text="g"></p>
+                          </template>
+                          <!-- Form of a base word: "ABS.DP de una (celui-ci)" -->
+                          <template x-if="f.formOf">
+                            <p class="text-sm text-ink-muted mt-1 break-words">
+                              <template x-if="f.formOf.gloss"><span class="font-mono" x-text="f.formOf.gloss + ' '"></span></template><span x-text="f.formOf.gloss ? 'de ' : 'Forme de '"></span><span class="italic text-ink" x-text="f.formOf.base"></span><template x-if="f.formOf.baseMeaning"><span x-text="' (' + f.formOf.baseMeaning + ')'"></span></template>
+                            </p>
                           </template>
                           <template x-if="f.audio.length">
                             <div class="flex gap-2 mt-3">
@@ -391,7 +504,7 @@
                         </div>
 
                         <!-- Typed answer result -->
-                        <template x-if="$store.session.displayed.results[card.id]">
+                        <template x-if="$store.session.displayed.results[card.id] && !$store.session.displayed.results[card.id].parts">
                           <div class="mt-3 text-sm" x-data="{ get r() { return $store.session.displayed.results[card.id] }, get t() { return $store.session.displayed.typed[card.id] || '' } }">
                             <p class="text-xs text-ink-muted mb-0.5">Ta réponse</p>
                             <p class="font-mono text-base break-words">
@@ -404,6 +517,40 @@
                                 }" x-text="part.t"></span>
                               </template>
                             </p>
+                          </div>
+                        </template>
+
+                        <!-- Phrase: its words with their meaning -->
+                        <template x-if="f.components && f.components.length">
+                          <p class="mt-3 text-[0.95rem] leading-relaxed break-words">
+                            <template x-for="(c, i) in f.components" :key="card.id + '|c|' + i">
+                              <span><template x-if="i > 0"><span class="text-ink-muted"> + </span></template><span class="font-semibold" x-text="c.text"></span><template x-if="c.meaning"><span class="text-ink-muted" x-text="' (' + c.meaning + ')'"></span></template></span>
+                            </template>
+                          </p>
+                        </template>
+
+                        <!-- Paradigm: rows = case, columns = number; tested forms highlighted -->
+                        <template x-if="f.paradigm">
+                          <div class="mt-3 overflow-x-auto">
+                            <table class="paradigm text-sm">
+                              <thead>
+                                <tr>
+                                  <th></th>
+                                  <template x-for="n in f.paradigm.numbers" :key="'n|' + n"><th class="font-mono text-xs text-ink-muted font-normal" x-text="n"></th></template>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                <template x-for="k in f.paradigm.cases" :key="'k|' + k">
+                                  <tr>
+                                    <th class="font-mono text-xs text-ink-muted font-normal text-left" x-text="k"></th>
+                                    <template x-for="n in f.paradigm.numbers" :key="k + '|' + n">
+                                      <td :class="f.paradigm.highlight.includes(k + '.' + n) && 'is-tested'"
+                                        x-text="(f.paradigm.cells[k] || {})[n] || ''"></td>
+                                    </template>
+                                  </tr>
+                                </template>
+                              </tbody>
+                            </table>
                           </div>
                         </template>
 
@@ -1119,29 +1266,33 @@
             </div>
           </div>
 
-          <div class="px-5 pt-5 pb-2 overflow-y-auto" x-show="$store.app.picker.categories.length > 1">
-            <p class="text-sm text-text-muted mb-2">Catégories</p>
-            <div class="rounded-xl border border-border divide-y divide-border">
-              <label class="flex items-center gap-3 px-4 py-3 cursor-pointer">
-                <input type="checkbox" class="w-5 h-5 accent-[#c9ae78]"
-                  :checked="$store.app.picker.all"
-                  @change="$store.app.togglePickerAll()">
-                <span class="flex-1 font-medium">Toutes les catégories</span>
-                <span class="text-sm text-text-muted tabular-nums" x-text="CardStorage.getByDeck($store.app.picker.deckId).length"></span>
-              </label>
-              <template x-for="cat in $store.app.picker.categories" :key="cat.gid">
-                <label
-                  class="flex items-center gap-3 px-4 py-3 cursor-pointer transition-opacity"
-                  :class="{ 'opacity-40': $store.app.picker.all }"
-                >
-                  <input type="checkbox" class="w-5 h-5 accent-[#c9ae78]"
-                    :checked="$store.app.picker.all || $store.app.picker.selected.includes(cat.gid)"
-                    @change="$store.app.togglePickerCategory(cat.gid)">
-                  <span class="flex-1" x-text="cat.name"></span>
-                  <span class="text-sm text-text-muted tabular-nums" x-text="cat.count"></span>
-                </label>
-              </template>
-            </div>
+          <div class="px-5 pt-5 pb-2 overflow-y-auto space-y-5" x-show="$store.app.picker.dims.length > 0">
+            <template x-for="dim in $store.app.picker.dims" :key="dim.name">
+              <div>
+                <p class="text-sm text-text-muted mb-2" x-text="dim.name"></p>
+                <div class="rounded-xl border border-border divide-y divide-border">
+                  <label class="flex items-center gap-3 px-4 py-3 cursor-pointer">
+                    <input type="checkbox" class="w-5 h-5 accent-[#c9ae78]"
+                      :checked="dim.all"
+                      @change="$store.app.togglePickerAll(dim.name)">
+                    <span class="flex-1 font-medium">Tous</span>
+                    <span class="text-sm text-text-muted tabular-nums" x-text="CardStorage.getByDeck($store.app.picker.deckId).length"></span>
+                  </label>
+                  <template x-for="v in dim.values" :key="v.value">
+                    <label
+                      class="flex items-center gap-3 px-4 py-3 cursor-pointer transition-opacity"
+                      :class="{ 'opacity-40': dim.all }"
+                    >
+                      <input type="checkbox" class="w-5 h-5 accent-[#c9ae78]"
+                        :checked="dim.all || dim.selected.includes(v.value)"
+                        @change="$store.app.togglePickerValue(dim.name, v.value)">
+                      <span class="flex-1" x-text="v.value"></span>
+                      <span class="text-sm text-text-muted tabular-nums" x-text="v.count"></span>
+                    </label>
+                  </template>
+                </div>
+              </div>
+            </template>
           </div>
 
           <div class="p-5 flex gap-3" style="padding-bottom: max(1.25rem, env(safe-area-inset-bottom))">
@@ -1171,6 +1322,7 @@
   <script src="js/storage.js?v=dev"></script>
   <script src="js/extras.js?v=dev"></script>
   <script src="js/text.js?v=dev"></script>
+  <script src="js/families.js?v=dev"></script>
   <script src="js/scheduler.js?v=dev"></script>
   <script src="js/pairs.js?v=dev"></script>
   <script src="js/sheets.js?v=dev"></script>

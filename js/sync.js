@@ -34,6 +34,7 @@ const SyncService = {
 
       DeckStorage.update(deck.id, {
         tabs: result.tabs,
+        dimensions: result.dimensions,
         lastSyncedAt: new Date().toISOString()
       });
 
@@ -61,7 +62,7 @@ const SyncService = {
   /**
    * Fetch all tabs of the deck's spreadsheet. Decks without a spreadsheetId
    * (shouldn't exist, but be safe) fall back to their single csvUrl.
-   * @returns {Promise<{success:boolean, tabs?:Array, cards?:Array, error?:string}>}
+   * @returns {Promise<{success:boolean, tabs?:Array, cards?:Array, dimensions?:string[], error?:string}>}
    */
   async fetchDeckSource(deck) {
     if (deck.spreadsheetId) {
@@ -70,7 +71,8 @@ const SyncService = {
     const r = await SheetsService.fetchCsv(deck.csvUrl);
     if (!r.success) return r;
     const tabs = [{ gid: deck.gid || '0', name: deck.name }];
-    return { success: true, tabs, cards: r.cards.map(c => ({ ...c, categories: [tabs[0].gid] })) };
+    const rows = r.cards.map(c => ({ ...c, facets: { 'Catégorie': [deck.name] } }));
+    return { success: true, tabs, cards: Families.buildCards(rows), dimensions: ['Catégorie'] };
   },
 
   /**

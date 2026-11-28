@@ -151,6 +151,83 @@ const DeckStorage = {
     Storage.set(STORAGE_KEYS.DECKS, filtered);
     // Also archive all cards in this deck
     CardStorage.archiveByDeck(id);
+  },
+
+  /** Name of a deck tab by gid (the gid itself when the tab is unknown). */
+  tabName(deck, gid) {
+    const t = ((deck && deck.tabs) || []).find(x => x.gid === gid);
+    return t ? t.name : gid;
+  },
+
+  /**
+   * Last session-picker filters of a deck: `lastFilters`, or for decks saved
+   * before facets, `lastCategories` (tab gids) read as the "Catégorie"
+   * dimension. null = everything.
+   * @returns {Object<string, string[]|null>|null}
+   */
+  lastFilters(deck) {
+    if (!deck) return null;
+    if (deck.lastFilters !== undefined) return deck.lastFilters;
+    if (Array.isArray(deck.lastCategories) && deck.lastCategories.length) {
+      return { 'Catégorie': deck.lastCategories.map(g => this.tabName(deck, g)) };
+    }
+    return null;
+  }
+};
+
+/**
+ * Session picker filter state, one entry per dimension:
+ * `{ name, values: [{value, count}], all, selected: string[] }`.
+ * Pure helpers; the Alpine store in app.js holds the array.
+ */
+const PickerFilters = {
+  /**
+   * Picker rows from `CardStorage.dimensionValues` output, preselected from
+   * `last` (`{[dim]: string[] | null}`). Values no longer in the deck are
+   * dropped; a dimension left with nothing selected falls back to "all".
+   */
+  init(dimensions, last) {
+    return dimensions.map(d => {
+      const known = new Set(d.values.map(v => v.value));
+      const prev = last && Array.isArray(last[d.name]) ? last[d.name].filter(v => known.has(v)) : [];
+      return { name: d.name, values: d.values, all: prev.length === 0, selected: prev };
+    });
+  },
+
+  toggleAll(dims, name) {
+    const d = dims.find(x => x.name === name);
+    if (d) d.all = !d.all;
+  },
+
+  /** Ticking a value while "Tous" is on switches to just that value. */
+  toggleValue(dims, name, value) {
+    const d = dims.find(x => x.name === name);
+    if (!d) return;
+    if (d.all) {
+      d.all = false;
+      d.selected = [value];
+      return;
+    }
+    d.selected = d.selected.includes(value) ? d.selected.filter(v => v !== value) : [...d.selected, value];
+  },
+
+  /** Card filters (`{[dim]: values}`), or null when every dimension is "all". */
+  filters(dims) {
+    const out = {};
+    for (const d of dims) if (!d.all) out[d.name] = [...d.selected];
+    return Object.keys(out).length ? out : null;
+  },
+
+  /** False when a restricted dimension has nothing selected. */
+  canStart(dims) {
+    return dims.every(d => d.all || d.selected.length > 0);
+  },
+
+  /** What to persist as `deck.lastFilters`: every shown dimension, null = all. */
+  toLast(dims) {
+    const out = {};
+    for (const d of dims) out[d.name] = d.all ? null : [...d.selected];
+    return out;
   }
 };
 
@@ -168,14 +245,95 @@ const CardStorage = {
   },
 
   /**
-   * Active cards of a deck restricted to the given categories (tab gids).
-   * `categories` null/undefined means all categories.
+   * Facets of a card: `card.facets`, or for legacy cards (tab gids in
+   * `categories`) `{ 'Catégorie': [tab names] }` via `deck.tabs`.
+   * @returns {Object<string, string[]>}
    */
-  getByDeckAndCategories(deckId, categories) {
+  facetsOf(card, deck) {
+    if (card.facets) return card.facets;
+    if (!card.categories) return {};
+    return { 'Catégorie': card.categories.map(gid => DeckStorage.tabName(deck, gid)) };
+  },
+
+  /**
+   * Active cards of a deck matching `filters` ({[dim]: values[]}). A dimension
+   * absent or null is unrestricted; values OR within a dimension, AND across.
+   * `filters` null/undefined means all cards.
+   */
+  getByDeckAndFilters(deckId, filters) {
     const cards = this.getByDeck(deckId);
-    if (!categories) return cards;
-    const wanted = new Set(categories);
-    return cards.filter(c => (c.categories || []).some(g => wanted.has(g)));
+    if (!filters) return cards;
+    const active = Object.entries(filters).filter(([, values]) => values);
+    if (active.length === 0) return cards;
+    const deck = DeckStorage.getById(deckId);
+    return cards.filter(c => {
+      const facets = this.facetsOf(c, deck);
+      return active.every(([dim, values]) => (facets[dim] || []).some(v => values.includes(v)));
+    });
+  },
+
+  /**
+   * Filterable dimensions of a deck: [{ name, values: [{value, count}] }],
+   * in `deck.dimensions` order (then first appearance), values in first
+   * appearance order ("Catégorie" values in `deck.tabs` order). Dimensions with fewer than 2 values are omitted.
+   */
+  dimensionValues(deckId) {
+    const deck = DeckStorage.getById(deckId);
+    const counts = new Map(); // dim -> Map(value -> count)
+    for (const card of this.getByDeck(deckId)) {
+      for (const [dim, values] of Object.entries(this.facetsOf(card, deck))) {
+        if (!counts.has(dim)) counts.set(dim, new Map());
+        const m = counts.get(dim);
+        for (const v of values) m.set(v, (m.get(v) || 0) + 1);
+      }
+    }
+    const order = ((deck && deck.dimensions) || []).filter(d => counts.has(d));
+    for (const d of counts.keys()) if (!order.includes(d)) order.push(d);
+    // Categories follow the spreadsheet's tab order (unknown names last).
+    const tabNames = ((deck && deck.tabs) || []).map(t => t.name);
+    const rank = v => { const i = tabNames.indexOf(v); return i === -1 ? tabNames.length : i; };
+    return order
+      .map(name => {
+        let values = [...counts.get(name)].map(([value, count]) => ({ value, count }));
+        if (name === 'Catégorie' && tabNames.length) {
+          values = values.map((v, i) => ({ v, i }))
+            .sort((x, y) => (rank(x.v.value) - rank(y.v.value)) || (x.i - y.i))
+            .map(x => x.v);
+        }
+        return { name, values };
+      })
+      .filter(d => d.values.length >= 2);
+  },
+
+  /** Sheet-derived content of a card (everything but id, question, answer). */
+  _content(data) {
+    return {
+      extras: data.extras || [],
+      facets: data.facets || {},
+      type: data.type,
+      family: data.family,
+      components: data.components,
+      items: data.items,
+      paradigm: data.paradigm
+    };
+  },
+
+  /** Whether a stored card's content differs from `content` (facet arrays compared sorted). */
+  _changed(existing, content) {
+    if (!existing.facets) return true; // legacy card: rewrite with facets
+    const key = (c) => {
+      const facets = {};
+      for (const dim of Object.keys(c.facets).sort()) facets[dim] = [...c.facets[dim]].sort();
+      return JSON.stringify({ ...c, facets });
+    };
+    const current = { ...this._content(existing), extras: CardExtras.forCard(existing) };
+    return key(current) !== key(content);
+  },
+
+  /** Card ID of a CardData: grouped cards use their `idKey`. */
+  _idOf(deckId, data) {
+    const key = data.idKey || data;
+    return generateCardId(deckId, key.question, key.answer);
   },
 
   getById(id) {
@@ -185,19 +343,15 @@ const CardStorage = {
 
   async create(card) {
     const cards = this.getAll();
-    const id = await generateCardId(card.deckId, card.question, card.answer);
-    
+    const id = await this._idOf(card.deckId, card);
+    const content = this._content(card);
+
     // Check if card already exists
     const existing = cards.find(c => c.id === id);
     if (existing) {
-      // Unarchive if it was archived, and update extras if they changed
-      const extras = card.extras || [];
-      if (existing.isArchived || JSON.stringify(CardExtras.forCard(existing)) !== JSON.stringify(extras)) {
-        return this.update(id, {
-          isArchived: false,
-          extras,
-          example: undefined
-        });
+      // Unarchive if it was archived, and update content if it changed
+      if (existing.isArchived || this._changed(existing, content)) {
+        return this.update(id, { isArchived: false, ...content, example: undefined, categories: undefined });
       }
       return existing;
     }
@@ -207,8 +361,7 @@ const CardStorage = {
       deckId: card.deckId,
       question: card.question.trim(),
       answer: card.answer.trim(),
-      extras: card.extras || [],
-      categories: card.categories || [],
+      ...content,
       isArchived: false,
       createdAt: new Date().toISOString()
     };
@@ -248,7 +401,7 @@ const CardStorage = {
   /**
    * Bulk create/update cards (for sync)
    * @param {string} deckId - Deck ID
-   * @param {Array} cardData - Array of {question, answer, extras, categories} objects
+   * @param {Array} cardData - CardData objects ({question, answer, extras, facets, type, …, idKey?})
    * @returns {Promise<{created: number, updated: number, archived: number}>}
    */
   async syncCards(deckId, cardData) {
@@ -259,23 +412,22 @@ const CardStorage = {
 
     // Create or update cards from spreadsheet
     for (const data of cardData) {
-      const id = await generateCardId(deckId, data.question, data.answer);
+      const id = await this._idOf(deckId, data);
       newCardIds.add(id);
-      
+
       const existing = existingCards.find(c => c.id === id);
       if (existing) {
-        const categories = data.categories || [];
-        const categoriesChanged =
-          JSON.stringify([...(existing.categories || [])].sort()) !== JSON.stringify([...categories].sort());
-        const extras = data.extras || [];
-        const extrasChanged = JSON.stringify(CardExtras.forCard(existing)) !== JSON.stringify(extras);
-        // Update if archived, or if extras or categories changed
-        if (existing.isArchived || extrasChanged || categoriesChanged) {
+        const content = this._content(data);
+        // Update if archived, or if any sheet-derived content changed
+        if (existing.isArchived || this._changed(existing, content)) {
+          // A grouped card's text is the join of its items, so it follows them.
+          const text = data.idKey ? { question: data.question.trim(), answer: data.answer.trim() } : {};
           this.update(id, {
             isArchived: false,
-            extras,
+            ...text,
+            ...content,
             example: undefined, // legacy field, superseded by extras
-            categories
+            categories: undefined // legacy field, superseded by facets
           });
           updated++;
         }
@@ -510,6 +662,8 @@ const SettingsStorage = {
  * people sharing a sheet don't see each other's). Keyed by the question text
  * rather than the card id so they survive edits to the answer in the sheet;
  * when two cards of a deck share a question, the answer is added to the key.
+ * A grouped card (`items`) is keyed by its ID instead (`deckId|group|id`),
+ * since its question is the join of its forms and changes when one joins.
  */
 const MnemonicStorage = {
   _all() {
@@ -517,6 +671,8 @@ const MnemonicStorage = {
   },
 
   key(card) {
+    // A grouped card's question grows as forms join; its ID doesn't.
+    if (Array.isArray(card.items)) return `${card.deckId}|group|${card.id}`;
     const q = TextMatch.canon(card.question);
     const dup = CardStorage.getByDeck(card.deckId)
       .some(c => c.id !== card.id && TextMatch.canon(c.question) === q);
@@ -544,6 +700,7 @@ const MnemonicStorage = {
 window.Storage = Storage;
 window.DeckStorage = DeckStorage;
 window.CardStorage = CardStorage;
+window.PickerFilters = PickerFilters;
 window.ReviewStorage = ReviewStorage;
 window.SettingsStorage = SettingsStorage;
 window.MnemonicStorage = MnemonicStorage;

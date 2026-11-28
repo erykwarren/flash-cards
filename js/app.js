@@ -231,7 +231,7 @@ document.addEventListener('alpine:init', () => {
 
       this.setLoading(true);
       try {
-        // The deck covers the whole spreadsheet: every tab is a category.
+        // The deck covers the whole spreadsheet (card tabs, see fetchSpreadsheet).
         const result = await SheetsService.fetchSpreadsheet(parsed.spreadsheetId);
         if (!result.success) {
           return { success: false, message: result.error };
@@ -242,7 +242,8 @@ document.addEventListener('alpine:init', () => {
           spreadsheetId: parsed.spreadsheetId,
           gid: parsed.gid,
           csvUrl,
-          tabs: result.tabs
+          tabs: result.tabs,
+          dimensions: result.dimensions
         });
 
         const syncStats = await CardStorage.syncCards(deck.id, result.cards);
@@ -263,10 +264,10 @@ document.addEventListener('alpine:init', () => {
       }
     },
 
-    // Category picker shown before a study session.
-    // selected: array of tab gids; all: "Toutes les catégories" ticked.
+    // Session picker shown before a study session.
+    // dims: one filter row per deck dimension (see PickerFilters in storage.js).
     // direction / inputMode: study mode chosen for the session.
-    picker: { open: false, deckId: null, categories: [], selected: [], all: true, direction: 'forward', inputMode: 'flip' },
+    picker: { open: false, deckId: null, dims: [], direction: 'forward', inputMode: 'flip' },
 
     // End-of-session summary shown in the 'summary' view (see session._buildSummary).
     summary: null,
@@ -286,70 +287,40 @@ document.addEventListener('alpine:init', () => {
     },
 
     /**
-     * Categories (tabs) of a deck that currently hold at least one card,
-     * with their card counts. Order follows the spreadsheet.
-     */
-    getDeckCategories(deckId) {
-      const deck = DeckStorage.getById(deckId);
-      if (!deck || !deck.tabs) return [];
-      const cards = CardStorage.getByDeck(deckId);
-      return deck.tabs
-        .map(t => ({
-          gid: t.gid,
-          name: t.name,
-          count: cards.filter(c => (c.categories || []).includes(t.gid)).length
-        }))
-        .filter(t => t.count > 0);
-    },
-
-    /**
      * Entry point for "Start Study Session". Opens the session picker
-     * (direction, input mode, and categories when the deck has several),
-     * pre-filled with last time's choices.
+     * (direction, input mode, and one filter row per dimension with at
+     * least two values), pre-filled with last time's choices.
      */
     startStudy(deckId) {
-      const categories = this.getDeckCategories(deckId);
       const deck = DeckStorage.getById(deckId);
-      const known = new Set(categories.map(c => c.gid));
-      const last = Array.isArray(deck.lastCategories)
-        ? deck.lastCategories.filter(g => known.has(g))
-        : null;
-      const all = !last || last.length === 0;
       this.picker = {
         open: true,
         deckId,
-        categories,
-        selected: all ? [] : last,
-        all: all || categories.length <= 1,
+        dims: PickerFilters.init(CardStorage.dimensionValues(deckId), DeckStorage.lastFilters(deck)),
         direction: deck.lastDirection === 'reverse' ? 'reverse' : 'forward',
         inputMode: deck.lastInputMode === 'type' ? 'type' : 'flip'
       };
     },
 
-    togglePickerAll() {
-      this.picker.all = !this.picker.all;
+    togglePickerAll(dimName) {
+      PickerFilters.toggleAll(this.picker.dims, dimName);
     },
 
-    togglePickerCategory(gid) {
-      if (this.picker.all) {
-        // Picking a specific category while "Toutes" is on switches to that one.
-        this.picker.all = false;
-        this.picker.selected = [gid];
-        return;
-      }
-      const sel = this.picker.selected;
-      this.picker.selected = sel.includes(gid) ? sel.filter(g => g !== gid) : [...sel, gid];
+    togglePickerValue(dimName, value) {
+      PickerFilters.toggleValue(this.picker.dims, dimName, value);
+    },
+
+    /** `{[dim]: values}` for the current choice, or null when everything is in. */
+    pickerFilters() {
+      return PickerFilters.filters(this.picker.dims);
     },
 
     pickerCanStart() {
-      return this.picker.all || this.picker.selected.length > 0;
+      return PickerFilters.canStart(this.picker.dims);
     },
 
     pickerCardCount() {
-      if (this.picker.all) {
-        return CardStorage.getByDeck(this.picker.deckId).length;
-      }
-      return CardStorage.getByDeckAndCategories(this.picker.deckId, this.picker.selected).length;
+      return CardStorage.getByDeckAndFilters(this.picker.deckId, this.pickerFilters()).length;
     },
 
     closePicker() {
@@ -358,12 +329,12 @@ document.addEventListener('alpine:init', () => {
 
     confirmPicker() {
       if (!this.pickerCanStart()) return;
-      const { deckId, all, selected, direction, inputMode } = this.picker;
-      const categories = all ? null : [...selected];
-      DeckStorage.update(deckId, { lastCategories: categories, lastDirection: direction, lastInputMode: inputMode });
+      const { deckId, dims, direction, inputMode } = this.picker;
+      const filters = this.pickerFilters();
+      DeckStorage.update(deckId, { lastFilters: PickerFilters.toLast(dims), lastDirection: direction, lastInputMode: inputMode });
       this.picker.open = false;
       this.loadDecks();
-      Alpine.store('session').start(deckId, { categories, direction, inputMode });
+      Alpine.store('session').start(deckId, { filters, direction, inputMode });
     },
 
     /** From the summary: a new session limited to the cards missed in the last one. */
@@ -371,6 +342,7 @@ document.addEventListener('alpine:init', () => {
       const s = this.summary;
       if (!s || s.missed.length === 0) return;
       Alpine.store('session').start(s.deckId, {
+        filters: s.filters,
         direction: s.direction,
         inputMode: s.inputMode,
         cardIds: s.missed.map(c => c.id)
@@ -424,8 +396,8 @@ document.addEventListener('alpine:init', () => {
     state: 'question',
 
     currentDeckId: null,
-    // Categories (tab gids) being studied; null = all
-    categories: null,
+    // Card filters being studied ({[dim]: values}); null = all
+    filters: null,
     // 'forward' (column A → B) or 'reverse' (B → A); each has its own memory
     direction: 'forward',
     // 'flip' (tap to reveal, grade yourself) or 'type' (type the answer)
@@ -502,7 +474,7 @@ document.addEventListener('alpine:init', () => {
     // ---- picking ---------------------------------------------------------
 
     _sessionCards() {
-      let cards = CardStorage.getByDeckAndCategories(this.currentDeckId, this.cardIds ? null : this.categories);
+      let cards = CardStorage.getByDeckAndFilters(this.currentDeckId, this.cardIds ? null : this.filters);
       if (this.cardIds) {
         const only = new Set(this.cardIds);
         cards = cards.filter(c => only.has(c.id));
@@ -563,7 +535,7 @@ document.addEventListener('alpine:init', () => {
       const opts = {
         excludeCardIds: [...just],
         excludeNew,
-        categories: this.categories,
+        filters: this.filters,
         direction: this.direction
       };
       const picked = Scheduler.pickNextCard(this.currentDeckId, opts);
@@ -600,11 +572,14 @@ document.addEventListener('alpine:init', () => {
         if (!this.seenCardIds.has(c.id) && this._isNew(c.id)) this.newCardsSurfaced++;
         this.seenCardIds.add(c.id);
       }
+      // A grouped card takes one typed answer per item.
+      const typed = {};
+      for (const c of cards) if (Array.isArray(c.items)) typed[c.id] = c.items.map(() => '');
       return {
         cards,
         grades: {},
         reviewIds: {},
-        typed: {},
+        typed,
         results: {},
         shownAt: null,
         flippedAt: null,
@@ -622,15 +597,15 @@ document.addEventListener('alpine:init', () => {
     /**
      * Start a new session.
      * @param {string} deckId
-     * @param {Object|Array|null} opts - { categories, direction, inputMode, cardIds };
-     *   an array (or null) is accepted as `categories` for older callers.
+     * @param {Object} opts - { filters, direction, inputMode, cardIds };
+     *   `filters` ({[dim]: values}, null = all) is ignored when `cardIds` is set.
      */
     start(deckId, opts = {}) {
-      if (opts === null || Array.isArray(opts)) opts = { categories: opts };
-      const categories = opts.categories || null;
+      opts = opts || {};
+      const filters = opts.filters || null;
       const cardIds = opts.cardIds && opts.cardIds.length ? [...opts.cardIds] : null;
 
-      let cards = CardStorage.getByDeckAndCategories(deckId, cardIds ? null : categories);
+      let cards = CardStorage.getByDeckAndFilters(deckId, cardIds ? null : filters);
       if (cardIds) {
         const only = new Set(cardIds);
         cards = cards.filter(c => only.has(c.id));
@@ -643,7 +618,7 @@ document.addEventListener('alpine:init', () => {
       clearTimeout(this._flipTimer);
       this._flipTimer = null;
       this.currentDeckId = deckId;
-      this.categories = categories;
+      this.filters = filters;
       this.direction = opts.direction === 'reverse' ? 'reverse' : 'forward';
       this.inputMode = opts.inputMode === 'type' ? 'type' : 'flip';
       this.cardIds = cardIds;
@@ -710,7 +685,7 @@ document.addEventListener('alpine:init', () => {
       }
       return {
         deckId: this.currentDeckId,
-        categories: this.categories,
+        filters: this.filters,
         direction: this.direction,
         inputMode: this.inputMode,
         count: this.reviewedCount,
@@ -742,14 +717,14 @@ document.addEventListener('alpine:init', () => {
       if (this.item && this.item.firstKeyAt === null) this.item.firstKeyAt = Date.now();
     },
 
-    /** Expected text for a card in the session's direction. */
+    /** Expected text for a card in the session's direction (one per item for a grouped card). */
     expectedFor(card) {
-      return this.direction === 'reverse' ? card.question : card.answer;
+      return CardExtras.expected(card, this.direction);
     },
 
     /**
-     * Enter in a typed-answer field: jump to the next empty field of a pair,
-     * or check the answers when every field is filled (or this is the last one).
+     * Enter in a typed-answer field: jump to the next empty field (of a pair
+     * or a grouped card), or check the answers when every field is filled.
      */
     typedEnter(input) {
       const fields = [...document.querySelectorAll('input[data-typed]')];
@@ -766,8 +741,7 @@ document.addEventListener('alpine:init', () => {
       const accents = SettingsStorage.get().ignoreAccents !== false;
       this.item.flippedAt = Date.now();
       for (const card of this.item.cards) {
-        const typed = this.item.typed[card.id] || '';
-        const result = TextMatch.check(typed, this.expectedFor(card), { accents });
+        const result = CardExtras.check(card, this.item.typed[card.id], this.direction, { accents });
         this.item.results[card.id] = result;
         this._record(this.item, card, result.correct);
       }

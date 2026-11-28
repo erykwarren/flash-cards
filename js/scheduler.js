@@ -78,10 +78,10 @@ const Scheduler = {
     const alpha = opts.alpha != null ? opts.alpha : (settings.pickerAlpha != null ? settings.pickerAlpha : 1.0);
     const now = Date.now();
 
-    // opts.categories: array of tab gids to restrict to; null/undefined = all.
+    // opts.filters: {[dimension]: values[]} to restrict to; null/undefined = all.
     // opts.cardIds: restrict to these cards; opts.excludeCardIds: skip these.
     // opts.direction: which memory ('forward' default, or 'reverse').
-    let cards = CardStorage.getByDeckAndCategories(deckId, opts.categories);
+    let cards = CardStorage.getByDeckAndFilters(deckId, opts.filters);
     if (opts.cardIds) {
       const only = new Set(opts.cardIds);
       cards = cards.filter(c => only.has(c.id));
