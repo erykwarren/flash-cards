@@ -51,6 +51,9 @@ h1, h2, h3 {
    face: long answers make the card grow instead of overflowing it. */
 .card {
   display: grid;
+  /* An explicit shrinkable column: an implicit one would grow to the widest
+     unbreakable content (a paradigm table) and push the card off-screen. */
+  grid-template-columns: minmax(0, 1fr);
   transform-style: preserve-3d;
   transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1); /* = flip timeout in app.js */
 }
@@ -61,6 +64,7 @@ h1, h2, h3 {
 
 .card-face {
   grid-area: 1 / 1;
+  min-width: 0;
   /* One steady size for most cards (about half the screen); only unusually
      long answers make a card grow beyond it. */
   min-height: clamp(18rem, 50vh, 28rem);
